@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # Requiere Settings > Pages > Source = "GitHub Actions".
+      # Si Pages no está habilitado, configure-pages falla con 404 al consultar el sitio.
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
