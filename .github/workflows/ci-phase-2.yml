@@ -1,0 +1,28 @@
+name: Phase 2 — Verificación (CI)
+
+on:
+  push:
+    branches: ["phase-2/creator-auth"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    name: Typecheck, tests y build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build (sin publicar)
+        run: npm run build
