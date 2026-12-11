@@ -161,6 +161,53 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ============================================================
+-- Fase 4: perfil de creador editable + foto (Storage)
+-- ============================================================
+alter table public.creators add column if not exists avatar_url text;
+
+-- El dueño (profile_id = su usuario) crea/edita/ve su propio creador
+drop policy if exists "creators_owner_insert" on public.creators;
+create policy "creators_owner_insert" on public.creators for insert to authenticated
+  with check (profile_id = auth.uid());
+drop policy if exists "creators_owner_update" on public.creators;
+create policy "creators_owner_update" on public.creators for update to authenticated
+  using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+drop policy if exists "creators_owner_read" on public.creators;
+create policy "creators_owner_read" on public.creators for select to authenticated
+  using (profile_id = auth.uid());
+
+-- El dueño gestiona el/los plan(es) de su creador
+drop policy if exists "plans_owner_insert" on public.plans;
+create policy "plans_owner_insert" on public.plans for insert to authenticated
+  with check (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()));
+drop policy if exists "plans_owner_update" on public.plans;
+create policy "plans_owner_update" on public.plans for update to authenticated
+  using (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()))
+  with check (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()));
+
+grant insert, update on public.creators to authenticated;
+grant insert, update, delete on public.plans to authenticated;
+
+-- Un creador por usuario (los de ejemplo tienen profile_id null)
+create unique index if not exists creators_profile_uniq
+  on public.creators(profile_id) where profile_id is not null;
+
+-- Storage: bucket público de avatares; cada quien escribe en su carpeta {uid}/
+insert into storage.buckets (id, name, public) values ('avatars','avatars', true)
+on conflict (id) do update set public = true;
+drop policy if exists "avatars_public_read" on storage.objects;
+create policy "avatars_public_read" on storage.objects for select using (bucket_id = 'avatars');
+drop policy if exists "avatars_owner_insert" on storage.objects;
+create policy "avatars_owner_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "avatars_owner_update" on storage.objects;
+create policy "avatars_owner_update" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "avatars_owner_delete" on storage.objects;
+create policy "avatars_owner_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ============================================================
 -- Datos de ejemplo (catálogo visible desde el primer día)
 -- ============================================================
 insert into public.creators (username, display_name, bio, category, avatar_char, is_verified, subscribers)

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
+import CreatorEditor from "@/components/CreatorEditor";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
 
 type SubRow = {
@@ -160,6 +161,13 @@ export default function Panel() {
                 })}
               </div>
             )}
+
+            <h3 className="panel-section-title">Mi perfil de creador</h3>
+            <p className="ce-intro">
+              Crea tu página pública, pon tu precio y tu canal de Telegram.
+              Aparecerás en el catálogo de inmediato.
+            </p>
+            <CreatorEditor />
 
             <button className="button button-light signout-btn" onClick={signOut}>
               Cerrar sesión

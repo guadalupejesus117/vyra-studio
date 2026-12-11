@@ -4,6 +4,8 @@ import SiteHeader from "@/components/SiteHeader";
 import SubscribeBox from "@/components/SubscribeBox";
 import { getCreator } from "@/lib/data";
 
+export const dynamic = "force-dynamic";
+
 export default async function CreatorPage({
   params,
 }: {
@@ -22,7 +24,14 @@ export default async function CreatorPage({
           ← Volver a explorar
         </Link>
         <div className="profile-hero">
-          <div className="profile-av">{c.avatarChar}</div>
+          <div className="profile-av">
+            {c.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={c.avatarUrl} alt={c.displayName} />
+            ) : (
+              c.avatarChar
+            )}
+          </div>
           <div>
             <h2 className="profile-name">
               {c.displayName} {c.isVerified && <i className="cc-check">✓</i>}

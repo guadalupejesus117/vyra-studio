@@ -134,3 +134,18 @@
 .sub-badge.off{color:#ffd9d9;background:#3a1515;border:1px solid #7d2f2f66}
 .signout-btn{margin-top:4px}
 @media(max-width:560px){.sub-row{flex-direction:column;align-items:stretch}.sub-actions{justify-content:space-between}}
+
+/* ---------- Fase 4: editor de creador + fotos ---------- */
+.cc-av,.profile-av{overflow:hidden}
+.cc-av img,.profile-av img,.ce-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.ce-intro{font-size:13px;color:#a99bbb;margin:0 0 14px;max-width:560px}
+.creator-editor{display:flex;flex-direction:column;gap:7px;max-width:560px;background:linear-gradient(150deg,#21172f,#171020);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:24px}
+.ce-avatar-row{display:flex;align-items:center;gap:16px;margin-bottom:10px}
+.ce-avatar{width:76px;height:76px;flex:none;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#bb8dff,#fa80c4);display:grid;place-items:center;font:800 32px var(--display);color:#fff}
+.ce-file{font-size:12px;color:#cbbfdd;max-width:260px}
+.ce-file::file-selector-button{background:#2a1b3e;color:#e7d3f3;border:1px solid var(--line);border-radius:8px;padding:7px 12px;margin-right:10px;cursor:pointer;font-family:var(--font)}
+.ce-label{font:600 12px var(--display);color:#cbbfdd;margin-top:8px}
+.ce-textarea{resize:vertical;min-height:70px;font-family:var(--font)}
+.ce-hint{font-size:11px;color:#8f829f;margin-top:2px}
+.ce-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.auth-msg.ce-ok{color:#86f0b8}

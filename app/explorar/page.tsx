@@ -4,6 +4,7 @@ import { getCreators } from "@/lib/data";
 import { isSupabaseReady } from "@/lib/supabaseClient";
 
 export const metadata = { title: "Explorar creadores — VYRA STUDIO" };
+export const dynamic = "force-dynamic";
 
 export default async function Explorar() {
   const creators = await getCreators();
@@ -28,7 +29,14 @@ export default async function Explorar() {
               className="creator-card"
             >
               <div className="cc-top">
-                <div className="cc-av">{c.avatarChar}</div>
+                <div className="cc-av">
+                  {c.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.avatarUrl} alt={c.displayName} />
+                  ) : (
+                    c.avatarChar
+                  )}
+                </div>
                 {c.isVerified && <span className="cc-badge">✓ Verificado</span>}
               </div>
               <div className="cc-name">{c.displayName}</div>
