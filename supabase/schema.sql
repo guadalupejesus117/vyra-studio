@@ -1,0 +1,143 @@
+-- ============================================================
+-- VYRA STUDIO — Esquema de base de datos (Supabase / PostgreSQL)
+-- Pega este archivo en: Supabase > SQL Editor > New query > Run.
+-- Seguro de re-ejecutar (usa IF NOT EXISTS / ON CONFLICT).
+-- Nota: en producción, guarda el dinero como entero (centavos).
+--       Aquí usamos numeric en USD para simplificar la demo.
+-- ============================================================
+
+-- ---------- Perfiles (1 por usuario de auth) ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text unique,
+  display_name text,
+  role text not null default 'user' check (role in ('user','creator','admin')),
+  is_adult_verified boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Creadores ----------
+create table if not exists public.creators (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid references public.profiles(id) on delete set null,
+  username text unique not null,
+  display_name text not null,
+  bio text,
+  category text,
+  avatar_char text,                 -- inicial para avatar placeholder
+  is_verified boolean not null default false,
+  subscribers int not null default 0,
+  telegram_channel text,            -- canal/grupo privado del creador
+  commission numeric not null default 0.15,   -- comisión de VYRA (15%)
+  status text not null default 'active' check (status in ('pending','active','suspended')),
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Planes de suscripción ----------
+create table if not exists public.plans (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  name text not null,
+  price_usd numeric not null,
+  interval_days int not null default 30,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Suscripciones ----------
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  plan_id uuid not null references public.plans(id) on delete cascade,
+  status text not null default 'active' check (status in ('active','expired','canceled')),
+  started_at timestamptz not null default now(),
+  ends_at timestamptz not null,
+  auto_renew boolean not null default true
+);
+
+-- ---------- Pagos ----------
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  subscription_id uuid references public.subscriptions(id) on delete set null,
+  user_id uuid references public.profiles(id) on delete set null,
+  amount_usd numeric not null,
+  currency text not null default 'USD',
+  provider text,                    -- ccbill / segpay / ...
+  provider_ref text,                -- id de transacción del procesador
+  status text not null default 'pending' check (status in ('pending','paid','failed','refunded')),
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================
+-- Seguridad por fila (RLS)
+-- ============================================================
+alter table public.profiles      enable row level security;
+alter table public.creators      enable row level security;
+alter table public.plans         enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.payments      enable row level security;
+
+-- Creadores y planes: lectura pública (el catálogo es visible para todos)
+drop policy if exists "creators_public_read" on public.creators;
+create policy "creators_public_read" on public.creators
+  for select using (status = 'active');
+
+drop policy if exists "plans_public_read" on public.plans;
+create policy "plans_public_read" on public.plans
+  for select using (is_active = true);
+
+-- Perfiles: cada quien ve y edita el suyo
+drop policy if exists "profiles_self_read" on public.profiles;
+create policy "profiles_self_read" on public.profiles
+  for select using (auth.uid() = id);
+drop policy if exists "profiles_self_upsert" on public.profiles;
+create policy "profiles_self_upsert" on public.profiles
+  for insert with check (auth.uid() = id);
+drop policy if exists "profiles_self_update" on public.profiles;
+create policy "profiles_self_update" on public.profiles
+  for update using (auth.uid() = id);
+
+-- Suscripciones: cada usuario ve solo las suyas
+drop policy if exists "subs_self_read" on public.subscriptions;
+create policy "subs_self_read" on public.subscriptions
+  for select using (auth.uid() = user_id);
+
+-- Pagos: cada usuario ve solo los suyos
+drop policy if exists "payments_self_read" on public.payments;
+create policy "payments_self_read" on public.payments
+  for select using (auth.uid() = user_id);
+
+-- Crea el perfil automáticamente al registrarse un usuario
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, display_name)
+  values (new.id, coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email,'@',1)))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ============================================================
+-- Datos de ejemplo (catálogo visible desde el primer día)
+-- ============================================================
+insert into public.creators (username, display_name, bio, category, avatar_char, is_verified, subscribers)
+values
+  ('luna',  'Luna Vega',      'Contenido exclusivo y detrás de cámaras cada semana.', 'Lifestyle', 'L', true,  1280),
+  ('aria',  'Aria Sol',       'Rutinas, fotos y comunidad privada.',                  'Fitness',   'A', true,  845),
+  ('neo',   'Neo Rodríguez',  'Tutoriales y recursos para creadores.',                'Educación', 'N', false, 410),
+  ('mia',   'Mía Luna',       'Arte, ilustración y procesos en vivo.',                'Arte',      'M', true,  623),
+  ('kai',   'Kai Ortega',     'Música, demos y sesiones privadas.',                   'Música',    'K', false, 298),
+  ('vera',  'Vera Ríos',      'Moda, estilo y asesorías personalizadas.',             'Moda',      'V', true,  1510)
+on conflict (username) do nothing;
+
+-- Un plan mensual por creador de ejemplo
+insert into public.plans (creator_id, name, price_usd, interval_days)
+select c.id, 'Suscripción mensual', 5, 30
+from public.creators c
+where not exists (select 1 from public.plans p where p.creator_id = c.id);

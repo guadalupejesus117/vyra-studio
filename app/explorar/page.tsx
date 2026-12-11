@@ -1,23 +1,52 @@
 import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
+import { getCreators } from "@/lib/data";
+import { isSupabaseReady } from "@/lib/supabaseClient";
 
 export const metadata = { title: "Explorar creadores — VYRA STUDIO" };
 
-export default function Explorar() {
+export default async function Explorar() {
+  const creators = await getCreators();
   return (
-    <main className="section-wrap" style={{ padding: "120px 0 160px" }}>
-      <div className="section-kicker">EXPLORAR</div>
-      <h1 style={{ fontSize: "clamp(40px,6vw,64px)", margin: "18px 0 14px" }}>
-        Descubre <span className="gradient-text">creadores</span>
-      </h1>
-      <p className="hero-lead">
-        Aquí vivirá el catálogo de creadores y sus planes de suscripción
-        (Fase 2). Próximamente: búsqueda, perfiles y pago en tu moneda.
-      </p>
-      <p style={{ marginTop: 30 }}>
-        <Link className="button button-primary" href="/">
-          Volver al inicio <span>↗</span>
-        </Link>
-      </p>
-    </main>
+    <>
+      <SiteHeader />
+      <main className="section-wrap inner-wrap">
+        <div className="section-kicker">EXPLORAR</div>
+        <h2 className="inner-title">
+          Descubre <span className="gradient-text">creadores</span>
+        </h2>
+        {!isSupabaseReady && (
+          <div className="demo-banner">
+            Mostrando creadores de ejemplo · conecta Supabase para datos reales.
+          </div>
+        )}
+        <div className="creator-grid">
+          {creators.map((c) => (
+            <Link
+              key={c.username}
+              href={`/creador/${c.username}`}
+              className="creator-card"
+            >
+              <div className="cc-top">
+                <div className="cc-av">{c.avatarChar}</div>
+                {c.isVerified && <span className="cc-badge">✓ Verificado</span>}
+              </div>
+              <div className="cc-name">{c.displayName}</div>
+              <div className="cc-cat">
+                {c.category} · {c.subscribers.toLocaleString()} suscriptores
+              </div>
+              <p className="cc-bio">{c.bio}</p>
+              <div className="cc-foot">
+                <span className="cc-price">
+                  ${c.plans[0]?.priceUsd ?? 5}
+                  <small>/mes</small>
+                </span>
+                <span className="cc-go">Ver perfil ↗</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </main>
+    </>
   );
 }
