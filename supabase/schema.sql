@@ -115,6 +115,28 @@ drop policy if exists "payments_self_read" on public.payments;
 create policy "payments_self_read" on public.payments
   for select using (auth.uid() = user_id);
 
+-- Suscripciones: cada usuario crea y actualiza (renueva/cancela) las suyas.
+-- Nota (Fase 7): con pagos reales, la ACTIVACIÓN debe pasar a un webhook del
+-- procesador usando service_role; esto de aquí sirve para el pago simulado.
+drop policy if exists "subs_self_insert" on public.subscriptions;
+create policy "subs_self_insert" on public.subscriptions
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "subs_self_update" on public.subscriptions;
+create policy "subs_self_update" on public.subscriptions
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Pagos: cada usuario registra los suyos
+drop policy if exists "payments_self_insert" on public.payments;
+create policy "payments_self_insert" on public.payments
+  for insert with check (auth.uid() = user_id);
+
+grant insert, update on public.subscriptions to authenticated;
+grant insert on public.payments to authenticated;
+
+-- Una suscripción por (usuario, creador): renovar = actualizar esa fila
+create unique index if not exists subscriptions_user_creator_uniq
+  on public.subscriptions(user_id, creator_id);
+
 -- Crea el perfil automáticamente al registrarse un usuario
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$

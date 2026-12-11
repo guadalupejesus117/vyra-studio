@@ -37,7 +37,9 @@ export default function Login() {
           password: pw,
         });
         if (error) throw error;
-        router.push("/panel");
+        const next =
+          new URLSearchParams(window.location.search).get("next") || "/panel";
+        router.push(next);
       }
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Ocurrió un error.");

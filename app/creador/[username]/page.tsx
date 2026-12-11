@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
+import SubscribeBox from "@/components/SubscribeBox";
 import { getCreator } from "@/lib/data";
 
 export default async function CreatorPage({
@@ -33,28 +34,15 @@ export default async function CreatorPage({
           </div>
         </div>
 
-        <div className="plan-card">
-          <div>
-            <div className="plan-name">{plan?.name ?? "Suscripción mensual"}</div>
-            <div className="plan-sub">
-              Acceso privado · se renueva cada {plan?.intervalDays ?? 30} días
-            </div>
-          </div>
-          <div className="plan-right">
-            <div className="plan-price">
-              ${plan?.priceUsd ?? 5}
-              <small>/mes</small>
-            </div>
-            <Link href="/login" className="button button-primary">
-              Suscribirse <span>↗</span>
-            </Link>
-          </div>
-        </div>
-
-        <div className="profile-note">
-          El pago seguro (moneda local) y la entrega por Telegram se activan en las
-          Fases 4–5.
-        </div>
+        <SubscribeBox
+          creatorId={c.id}
+          username={c.username}
+          planId={plan?.id ?? null}
+          planName={plan?.name ?? "Suscripción mensual"}
+          priceUsd={plan?.priceUsd ?? 5}
+          intervalDays={plan?.intervalDays ?? 30}
+          telegramChannel={c.telegramChannel}
+        />
       </main>
     </>
   );
