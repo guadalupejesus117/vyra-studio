@@ -78,6 +78,13 @@ alter table public.plans         enable row level security;
 alter table public.subscriptions enable row level security;
 alter table public.payments      enable row level security;
 
+-- Permisos de tabla para los roles de la API (anon / authenticated).
+-- RLS sigue limitando las FILAS; estos GRANT dan el acceso base a la tabla.
+grant usage on schema public to anon, authenticated;
+grant select on public.creators, public.plans to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select on public.subscriptions, public.payments to authenticated;
+
 -- Creadores y planes: lectura pública (el catálogo es visible para todos)
 drop policy if exists "creators_public_read" on public.creators;
 create policy "creators_public_read" on public.creators
