@@ -54,6 +54,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 /** Solo acepta URLs http(s) sin caracteres que puedan romper el CSS. */
 export function safeUrl(u: unknown): string | null {
   if (typeof u !== "string" || u.length > 500) return null;
+  // Rutas propias del sitio (/ejemplos/...) o enlaces http(s) sin comillas ni paréntesis.
+  if (/^\/(?!\/)[\w\-./]+$/.test(u)) return u;
   if (!/^https?:\/\/[^\s"'()\\<>]+$/.test(u)) return null;
   return u;
 }

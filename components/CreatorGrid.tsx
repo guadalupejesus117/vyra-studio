@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { EXAMPLES } from "@/lib/examples";
 import type { Creator } from "@/lib/data";
 import Icon from "@/components/Icon";
 import AgeGate from "@/components/AgeGate";
@@ -44,6 +45,15 @@ export default function CreatorGrid({ creators }: { creators: Creator[] }) {
         <div className="panel-empty">
           Muy pronto verás aquí a las primeras creadoras de VYRA.{" "}
           <Link href="/creadoras" className="text-link">¿Eres creadora? Únete</Link>
+          <span className="ex-inline">
+            Mientras tanto, mira cómo se ve una página:{" "}
+            {EXAMPLES.map((e, i) => (
+              <span key={e.slug}>
+                {i > 0 && " · "}
+                <Link href={`/ejemplo/${e.slug}`} className="text-link">{e.label} (ejemplo)</Link>
+              </span>
+            ))}
+          </span>
         </div>
       ) : (
         shown.length === 0 && <div className="panel-empty">No encontramos creadoras con esa búsqueda.</div>

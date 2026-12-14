@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Explorar() {
   const creators = await getCreators();
+  const totalSubs = creators.reduce((n, c) => n + (c.subscribers || 0), 0);
   return (
     <>
       <SiteHeader />
@@ -16,6 +17,12 @@ export default async function Explorar() {
         <h2 className="inner-title">
           Descubre <span className="gradient-text">creadores</span>
         </h2>
+        {/* Contador real: solo aparece cuando ya hay suficientes creadoras activas de verdad. */}
+        {isSupabaseReady && creators.length >= 3 && (
+          <p className="real-count">
+            {creators.length} creadoras activas · {totalSubs.toLocaleString("es-MX")} suscripciones en total
+          </p>
+        )}
         {!isSupabaseReady && (
           <div className="demo-banner">
             Mostrando creadores de ejemplo · conecta Supabase para datos reales.

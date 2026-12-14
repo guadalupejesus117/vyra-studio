@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/useSession";
 import Icon from "@/components/Icon";
+import BrandMark from "@/components/BrandMark";
 
 export default function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -21,7 +22,7 @@ export default function SiteHeader() {
   return (
     <header className="site-header">
       <Link className="brand" href="/" aria-label="VYRA STUDIO inicio">
-        <span className="brand-mark">V</span>
+        <BrandMark />
         <span>
           VYRA <b>STUDIO</b>
         </span>
