@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import { getSupabase } from "@/lib/lazySupabase";
 import { authHeader, fetchMyAccess } from "@/lib/access";
 import LocalPrice from "./LocalPrice";
 import Icon from "@/components/Icon";
@@ -47,6 +47,8 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
   useEffect(() => {
     let on = true;
     (async () => {
+      const supabase = await getSupabase();
+      if (!on) return;
       if (!supabase) return setChecking(false);
       const { data } = await supabase.auth.getUser();
       const uid = data.user?.id ?? null;
@@ -80,7 +82,7 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
   }, [active, creatorId]);
 
   async function subscribe(planId: string | null) {
-    if (!supabase) return;
+    if (!(await getSupabase())) return;
     if (!userId) return router.push(`/login?next=/creador/${username}`);
     if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
     if (!age) return setMsg(adult ? "Confirma que eres mayor de 18 años y aceptas los Términos." : "Acepta los Términos para continuar.");

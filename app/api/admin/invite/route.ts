@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { publicOrigin } from "@/lib/server/admin";
 
 // Invita a un creador por correo. Solo un admin puede usarlo.
 // Necesita la llave SECRETA de Supabase en el servidor (nunca en el navegador):
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Correo no válido." }, { status: 400 });
   }
 
-  const origin = req.headers.get("origin") ?? new URL(req.url).origin;
+  const origin = publicOrigin(req);
   const { data: inv, error } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: `${origin}/restablecer`,
   });

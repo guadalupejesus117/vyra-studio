@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { getSupabase } from "./lazySupabase";
 
 export function telegramHref(ch: string) {
   if (ch.startsWith("http")) return ch;
@@ -8,6 +8,7 @@ export function telegramHref(ch: string) {
 // El canal privado solo lo entrega la base de datos a quien tiene una
 // suscripción activa (o al dueño / admin). Nunca viaja en el catálogo público.
 export async function fetchCreatorChannel(creatorId: string): Promise<string | null> {
+  const supabase = await getSupabase();
   if (!supabase) return null;
   const { data, error } = await supabase.rpc("creator_channel", { p_creator: creatorId });
   if (error) return null;
@@ -17,6 +18,7 @@ export async function fetchCreatorChannel(creatorId: string): Promise<string | n
 // Acceso del comprador: primero su invitación personal de un solo uso (bot de
 // Telegram); si el creador no conectó el bot, el enlace general del canal.
 export async function fetchMyAccess(creatorId: string): Promise<{ link: string; personal: boolean } | null> {
+  const supabase = await getSupabase();
   if (!supabase) return null;
   const { data } = await supabase
     .from("access_grants")
@@ -34,6 +36,7 @@ export async function fetchMyAccess(creatorId: string): Promise<{ link: string; 
 }
 
 export async function authHeader(): Promise<Record<string, string>> {
+  const supabase = await getSupabase();
   if (!supabase) return {};
   const { data } = await supabase.auth.getSession();
   return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};

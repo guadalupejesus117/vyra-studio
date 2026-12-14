@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "./supabaseClient";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getSupabase } from "./lazySupabase";
 
 export type SessionInfo = {
   ready: boolean;
@@ -12,6 +13,7 @@ export type SessionInfo = {
 };
 
 // Sesión actual + rol (leído de profiles; la base de datos protege el rol).
+// Supabase se carga en diferido para no frenar la primera pintura de la página.
 export function useSession(): SessionInfo {
   const [info, setInfo] = useState<SessionInfo>({
     ready: false,
@@ -22,14 +24,10 @@ export function useSession(): SessionInfo {
   });
 
   useEffect(() => {
-    if (!supabase) {
-      setInfo((i) => ({ ...i, ready: true }));
-      return;
-    }
-    const sb = supabase;
     let on = true;
+    let unsubscribe = () => {};
 
-    async function load() {
+    async function load(sb: SupabaseClient) {
       const { data } = await sb.auth.getUser();
       const u = data.user;
       let role: SessionInfo["role"] = null;
@@ -51,11 +49,20 @@ export function useSession(): SessionInfo {
         });
     }
 
-    load();
-    const { data: sub } = sb.auth.onAuthStateChange(() => load());
+    getSupabase().then((sb) => {
+      if (!on) return;
+      if (!sb) {
+        setInfo((i) => ({ ...i, ready: true }));
+        return;
+      }
+      load(sb);
+      const { data: sub } = sb.auth.onAuthStateChange(() => load(sb));
+      unsubscribe = () => sub.subscription.unsubscribe();
+    });
+
     return () => {
       on = false;
-      sub.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 

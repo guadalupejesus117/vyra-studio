@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
-import { adminClient, publicOrigin } from "@/lib/server/admin";
+import { adminClient } from "@/lib/server/admin";
 import { errorResponse, HttpError, requireUser } from "@/lib/server/auth";
-import { sign, TEST_CARDS } from "@/lib/server/payments/sandbox";
+import { handleEvent } from "@/lib/server/billing";
+import { TEST_CARDS } from "@/lib/server/payments/sandbox";
+import type { BillingEvent } from "@/lib/server/payments/types";
 import { sandboxEnabled } from "@/lib/server/payments";
 
 // "Procesador" de prueba: revisa la tarjeta de prueba y, como haría Stripe,
@@ -39,13 +41,10 @@ export async function POST(req: Request) {
           }
         : { type: "sale_failed", checkoutId: cs.id, reason: "Tarjeta rechazada (prueba)" };
 
-    const payload = JSON.stringify(event);
-    const res = await fetch(`${publicOrigin(req)}/api/payments/webhook/sandbox`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-vyra-signature": sign(payload) },
-      body: payload,
-    });
-    if (!res.ok) throw new HttpError(502, `El servidor no aceptó el aviso de pago (${res.status}).`);
+    // Se procesa aquí mismo, por el mismo núcleo que usan los avisos reales.
+    // (Antes se auto-llamaba por HTTP: fallaba con la protección de despliegues
+    // de Vercel y dependía de la cabecera Origin que manda el navegador.)
+    await handleEvent("sandbox", { ...event, raw: { ...event, simulated: "sandbox-charge" } } as BillingEvent);
     return Response.json({ ok: result === "ok", status: result === "ok" ? "paid" : "declined" });
   } catch (err) {
     return errorResponse(err);
