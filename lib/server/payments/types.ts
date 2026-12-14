@@ -20,7 +20,7 @@ export type CheckoutContext = {
 
 // Evento normalizado que produce cualquier procesador
 export type BillingEvent =
-  | { type: "sale"; checkoutId: string; subscriptionRef: string; transactionRef: string; amountUsd: number; payoutAuto?: boolean; customerRef?: string | null; raw: unknown }
+  | { type: "sale"; checkoutId: string; subscriptionRef: string; transactionRef: string; amountUsd: number; payoutAuto?: boolean; customerRef?: string | null; autoRenew?: boolean; raw: unknown }
   | { type: "renewal"; subscriptionRef: string; transactionRef: string; amountUsd: number; nextRenewal?: string | null; payoutAuto?: boolean; raw: unknown }
   | { type: "sale_failed"; checkoutId: string | null; reason?: string; raw: unknown }
   | { type: "renewal_failed"; subscriptionRef: string; reason?: string; raw: unknown }
@@ -37,6 +37,10 @@ export interface PaymentProvider {
   checkoutUrl(session: CheckoutSession, ctx: CheckoutContext): string | Promise<string>;
   /** Verifica que el aviso venga del procesador y lo traduce a eventos */
   parseWebhook(req: Request, rawBody: string): Promise<BillingEvent[]>;
+  /** Texto que el procesador espera como respuesta al aviso (Verotel: "OK") */
+  ack?: string;
+  /** El procesador cobra en la moneda del comprador (Stripe) o la convierte su banco */
+  localCurrency?: boolean;
   /** Apaga la renovación automática en el procesador (si aplica) */
   cancelAtPeriodEnd?(subscriptionRef: string): Promise<void>;
 }

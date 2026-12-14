@@ -6,12 +6,16 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { authHeader, fetchMyAccess } from "@/lib/access";
 import LocalPrice from "./LocalPrice";
+import Icon from "@/components/Icon";
 
 type PlanOpt = { id: string; name: string; description: string | null; priceUsd: number; intervalDays: number };
+type Options = { card: { id: string; localCurrency: boolean } | null; crypto: { id: string } | null };
 type Props = {
   creatorId: string;
   username: string;
   plans: PlanOpt[];
+  adult?: boolean;
+  options?: Options;
 };
 
 function periodLabel(d: number) {
@@ -28,14 +32,14 @@ function fmt(d: string) {
   return new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 }
 
-const ADULT = process.env.NEXT_PUBLIC_ADULT_MODE === "1";
-
-export default function SubscribeBox({ creatorId, username, plans }: Props) {
+export default function SubscribeBox({ creatorId, username, plans, adult = false, options = { card: { id: "sandbox", localCurrency: false }, crypto: null } }: Props) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [sub, setSub] = useState<Sub | null>(null);
   const [age, setAge] = useState(false);
+  const [method, setMethod] = useState<"card" | "crypto">(options.card ? "card" : "crypto");
+  const noMethods = !options.card && !options.crypto;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [access, setAccess] = useState<{ link: string; personal: boolean } | null>(null);
@@ -79,14 +83,14 @@ export default function SubscribeBox({ creatorId, username, plans }: Props) {
     if (!supabase) return;
     if (!userId) return router.push(`/login?next=/creador/${username}`);
     if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
-    if (!age) return setMsg(ADULT ? "Confirma que eres mayor de 18 años y aceptas los Términos." : "Acepta los Términos para continuar.");
+    if (!age) return setMsg(adult ? "Confirma que eres mayor de 18 años y aceptas los Términos." : "Acepta los Términos para continuar.");
     setBusy(true);
     setMsg(null);
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeader()) },
-        body: JSON.stringify({ planId, termsAccepted: true }),
+        body: JSON.stringify({ planId, termsAccepted: true, ageConfirmed: adult, method }),
       });
       const j = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !j.url) throw new Error(j.error ?? "No se pudo iniciar el pago.");
@@ -118,10 +122,10 @@ export default function SubscribeBox({ creatorId, username, plans }: Props) {
               {checking ? (
                 <span className="button button-light">…</span>
               ) : active ? (
-                sub?.plan_id === p.id ? <span className="sub-pill">✓ Tu plan</span> : null
+                sub?.plan_id === p.id ? <span className="sub-pill"><Icon name="check" size={13} /> Tu plan</span> : null
               ) : (
-                <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy}>
-                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <span>↗</span>
+                <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy || noMethods}>
+                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <Icon name="arrow" />
                 </button>
               )}
             </div>
@@ -129,11 +133,40 @@ export default function SubscribeBox({ creatorId, username, plans }: Props) {
         ))}
       </div>
 
+      {!active && !checking && plans.length > 0 && !noMethods && (
+        <div className="pay-methods" role="radiogroup" aria-label="Forma de pago">
+          {options.card && (
+            <button type="button" role="radio" aria-checked={method === "card"} className={`pay-method${method === "card" ? " on" : ""}`} onClick={() => setMethod("card")}>
+              <b>Tarjeta</b>
+              <small>{options.card.localCurrency ? "Pagas en tu moneda" : "Tu banco convierte a tu moneda"}</small>
+            </button>
+          )}
+          {options.crypto && (
+            <button type="button" role="radio" aria-checked={method === "crypto"} className={`pay-method${method === "crypto" ? " on" : ""}`} onClick={() => setMethod("crypto")}>
+              <b>Cripto</b>
+              <small>USDT, BTC y más · pago por periodo</small>
+            </button>
+          )}
+        </div>
+      )}
+      {!active && !checking && noMethods && plans.length > 0 && (
+        <div className="panel-empty">Los pagos para esta creadora se activan muy pronto.</div>
+      )}
+      {!active && !checking && !noMethods && (
+        <p className="pay-note">
+          {method === "crypto"
+            ? "Pagas el equivalente en cripto. Este pago cubre un periodo y no se renueva solo: cuando venza, vuelves a pagar."
+            : options.card?.localCurrency
+              ? "El precio está en dólares y se te cobra el equivalente en tu moneda. Se renueva solo; cancelas cuando quieras."
+              : "El precio está en dólares; si tu tarjeta es de otro país, tu banco lo convierte a tu moneda. Se renueva solo; cancelas cuando quieras."}
+        </p>
+      )}
+
       {!active && !checking && userId && (
         <label className="age-check">
           <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
           <span>
-            {ADULT ? "Confirmo que soy mayor de 18 años y acepto los " : "Acepto los "}
+            {adult ? "Confirmo que soy mayor de 18 años y acepto los " : "Acepto los "}
             <Link href="/legal/terminos" target="_blank">Términos</Link> y la{" "}
             <Link href="/legal/reembolsos" target="_blank">Política de reembolsos</Link>.
           </span>
@@ -142,19 +175,19 @@ export default function SubscribeBox({ creatorId, username, plans }: Props) {
 
       {active && (
         <div className="access-box">
-          <div className="access-title">✓ Acceso activo</div>
+          <div className="access-title"><Icon name="check" /> Acceso activo</div>
           <div className="access-sub">
             {sub.auto_renew ? "Se renueva" : "Termina"} el {fmt(sub.ends_at)}.
           </div>
           {access ? (
             <a className="button button-primary" href={access.link} target="_blank" rel="noreferrer">
-              {access.personal ? "Entrar con mi invitación de Telegram ↗" : "Abrir canal de Telegram ↗"}
+              {access.personal ? "Entrar con mi invitación de Telegram" : "Abrir canal de Telegram"} <Icon name="arrow" />
             </a>
           ) : (
             <div className="access-sub">El creador aún está configurando su canal privado.</div>
           )}
           <Link className="under-link" href="/panel">
-            Ver mis suscripciones ↗
+            Ver mis suscripciones <Icon name="arrow" />
           </Link>
         </div>
       )}

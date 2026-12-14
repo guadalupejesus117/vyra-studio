@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Icon from "@/components/Icon";
 
 // "Nuestro trabajo": muestras interactivas de lo que hace el estudio de VYRA.
 // Las 4 demos usan arte original de ejemplo (public/portfolio). Los trabajos reales
-// los sube el dueño desde /admin → Portafolio y aparecen abajo automáticamente.
+// los sube el dueño desde /admin (Portafolio) y aparecen abajo automáticamente.
 
 type Item = {
   id: string;
@@ -41,7 +42,7 @@ function BeforeAfter({ before, after, beforeFilter, label }: { before: string; a
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={before} alt={label ? `${label} (antes)` : "Antes"} loading="lazy" draggable={false} style={beforeFilter ? { filter: beforeFilter } : undefined} />
       </div>
-      <div className="ba-line" aria-hidden="true"><span>⇆</span></div>
+      <div className="ba-line" aria-hidden="true"><span><Icon name="compare" size={18} /></span></div>
       <span className="ba-tag ba-l">ANTES</span>
       <span className="ba-tag ba-r">DESPUÉS</span>
       <input
@@ -69,20 +70,20 @@ function FaceBlur() {
         </div>
       </div>
       <button type="button" className="fb-toggle" onClick={() => setOn(!on)} aria-pressed={on}>
-        {on ? "🙈 Difuminado activado" : "👀 Ver sin difuminar"}
+        <Icon name={on ? "eyeOff" : "eye"} size={14} /> {on ? "Difuminado activado" : "Ver sin difuminar"}
       </button>
     </div>
   );
 }
 
-const WORDS = ["Así", "edito", "mis", "videos", "con", "subtítulos", "que", "enganchan", "✨"];
+const WORDS = ["Así", "edito", "mis", "videos", "con", "subtítulos", "que", "enganchan"];
 
 function Captions() {
   return (
     <div className="reel">
       <div className="reel-bg" />
       <div className="reel-top">
-        <span>● REC</span>
+        <span className="rec-dot">REC</span>
         <span>9:16</span>
       </div>
       <div className="reel-caps" aria-label="Ejemplo de subtítulos animados">
@@ -93,9 +94,9 @@ function Captions() {
         ))}
       </div>
       <div className="reel-side" aria-hidden="true">
-        <i>♥</i>
-        <i>💬</i>
-        <i>↗</i>
+        <i><Icon name="heart" size={14} /></i>
+        <i><Icon name="chat" size={14} /></i>
+        <i><Icon name="share" size={14} /></i>
       </div>
       <div className="reel-bar" aria-hidden="true"><b /></div>
     </div>

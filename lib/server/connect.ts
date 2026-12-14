@@ -5,7 +5,7 @@ import { stripe } from "./stripe";
 
 export async function creatorForUser(userId: string) {
   const db = adminClient();
-  const { data: c } = await db.from("creators").select("id, display_name").eq("profile_id", userId).maybeSingle();
+  const { data: c } = await db.from("creators").select("id, display_name, content_type").eq("profile_id", userId).maybeSingle();
   if (!c) throw new HttpError(400, "Primero crea tu página de creadora.");
   const { data: cpi } = await db
     .from("creator_private_info")
@@ -13,7 +13,7 @@ export async function creatorForUser(userId: string) {
     .eq("creator_id", (c as { id: string }).id)
     .maybeSingle();
   return {
-    creator: c as { id: string; display_name: string },
+    creator: c as { id: string; display_name: string; content_type: string },
     accountId: (cpi as { stripe_account_id: string | null } | null)?.stripe_account_id ?? null,
   };
 }

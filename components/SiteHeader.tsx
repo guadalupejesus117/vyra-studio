@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/useSession";
+import Icon from "@/components/Icon";
 
 export default function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -38,7 +39,7 @@ export default function SiteHeader() {
       <div className="header-actions">
         <span className="login-link header-auth">{authLinks}</span>
         <Link className="button button-small button-light" href="/explorar">
-          Explorar <span>↗</span>
+          Explorar <Icon name="arrow" />
         </Link>
       </div>
       <button

@@ -22,6 +22,7 @@ function invoiceSubscription(inv: Obj): string | null {
 export const stripeProvider: PaymentProvider = {
   id: "stripe",
   label: "Stripe",
+  localCurrency: true,
 
   async checkoutUrl(session, ctx) {
     const { interval, interval_count } = stripeInterval(session.interval_days);

@@ -1,9 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
-import { resolveTheme, type ThemeConfig } from "@/lib/themes";
+import { FONT_HREF, resolveTheme, type ThemeConfig } from "@/lib/themes";
 
-// Envuelve la página pública con el estilo elegido por la creadora.
-// Las decoraciones son SVG/CSS ligeros (sin imágenes que descargar) y se
-// quedan quietas si el teléfono pide "reducir movimiento".
+// Envuelve la página pública con el diseño elegido por la creadora.
+// Si subió imagen de fondo, esa manda (con oscurecido y desenfoque opcionales).
+// Si no, se usa el "ambiente" elegido. Las decoraciones son SVG ligeros y se
+// quedan quietas con "reducir movimiento".
 
 const SHAPES: Record<string, string> = {
   hearts: "M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 5 6.3 5c2 0 3.3 1.1 5.7 3.4C14.4 6.1 15.7 5 17.7 5 21 5 23.1 8.3 21.6 11.7 19.5 16.4 12 21 12 21z",
@@ -14,45 +15,53 @@ const SHAPES: Record<string, string> = {
   bubbles: "M12 4a8 8 0 100 16 8 8 0 100-16z",
 };
 
-// Posiciones fijas (no aleatorias) para que el servidor y el navegador pinten igual.
+// Posiciones fijas (no aleatorias) para que servidor y navegador pinten igual.
 const SPOTS = [
-  [6, 8, 26, 0], [88, 12, 18, 1.2], [14, 38, 16, 2.4], [80, 44, 30, 0.6], [4, 70, 22, 1.8],
-  [92, 76, 16, 3], [48, 4, 14, 2.1], [60, 88, 20, 0.9], [30, 92, 14, 2.7], [70, 26, 12, 1.5],
+  [4, 30, 22, 0], [92, 34, 16, 1.2], [8, 58, 14, 2.4], [88, 62, 26, 0.6], [3, 84, 18, 1.8],
+  [94, 88, 14, 3], [12, 96, 12, 2.1],
 ];
 
-export default function ThemeFrame({ theme, children }: { theme: ThemeConfig | null; children: ReactNode }) {
-  const { tpl, accent, font, bgUrl } = resolveTheme(theme);
+export default function ThemeFrame({
+  theme,
+  children,
+  contained = false,
+}: {
+  theme: ThemeConfig | null;
+  children: ReactNode;
+  contained?: boolean; // vista previa dentro del editor
+}) {
+  const { tpl, accent, font, bgUrl, overlay, blur, light } = resolveTheme(theme);
   const style = {
     "--t-accent": accent,
     "--t-font": font.css,
-    background: bgUrl ? `linear-gradient(#0008,#000a), url("${bgUrl}") center/cover fixed` : tpl.bg,
+    background: tpl.bg,
   } as CSSProperties;
-  const shape = SHAPES[tpl.deco];
-
-  const fontHref =
-    font.key === "redonda"
-      ? "https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap"
-      : font.key === "firma"
-        ? "https://fonts.googleapis.com/css2?family=Pacifico&display=swap"
-        : null;
+  const shape = !bgUrl ? SHAPES[tpl.deco] : undefined;
+  const fontHref = FONT_HREF[font.key];
 
   return (
-    <div className={`theme-frame ${tpl.light && !bgUrl ? "t-light" : "t-dark"} t-${tpl.key}`} style={style}>
+    <div className={`theme-frame ${light ? "t-light" : "t-dark"} t-${tpl.key}${contained ? " t-contained" : ""}`} style={style}>
       {fontHref && <link rel="stylesheet" href={fontHref} precedence="default" />}
+      {bgUrl && (
+        <div className="t-bgimg" aria-hidden="true">
+          <div className={`t-bgimg-pic${blur ? " blur" : ""}`} style={{ backgroundImage: `url("${bgUrl}")` }} />
+          <div className="t-bgimg-shade" style={{ background: `rgba(9,6,16,${overlay / 100})` }} />
+        </div>
+      )}
       {shape && (
         <div className="t-deco" aria-hidden="true">
           {SPOTS.map(([x, y, s, d], i) => (
             <svg
               key={i}
               viewBox="0 0 24 24"
-              style={{ left: `${x}%`, top: `${y}%`, width: s * 1.6, height: s * 1.6, animationDelay: `${d}s` }}
+              style={{ left: `${x}%`, top: `${y}%`, width: s * 1.5, height: s * 1.5, animationDelay: `${d}s` }}
             >
               <path d={shape} />
             </svg>
           ))}
         </div>
       )}
-      {tpl.deco === "neon" && <div className="t-neon-grid" aria-hidden="true" />}
+      {tpl.deco === "neon" && !bgUrl && <div className="t-neon-grid" aria-hidden="true" />}
       <div className="theme-inner">{children}</div>
     </div>
   );

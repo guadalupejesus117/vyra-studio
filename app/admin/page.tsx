@@ -5,6 +5,7 @@ import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabaseClient";
 import { useSession } from "@/lib/useSession";
+import Icon from "@/components/Icon";
 import {
   AREA_LABEL,
   REQUEST_STATUS_LABEL,
@@ -42,6 +43,7 @@ type CreatorRow = {
   subscribers: number;
   commission: number;
   created_at: string;
+  content_type: string;
 };
 type RequestRow = {
   id: string;
@@ -104,7 +106,7 @@ export default function AdminPage() {
       sb.from("profiles").select("id, email, public_name, role").order("email"),
       sb
         .from("creators")
-        .select("id, profile_id, username, display_name, category, status, is_verified, subscribers, commission, created_at")
+        .select("id, profile_id, username, display_name, category, status, is_verified, subscribers, commission, created_at, content_type")
         .order("created_at", { ascending: false }),
       sb
         .from("service_requests")
@@ -176,11 +178,11 @@ export default function AdminPage() {
             Esta sección es solo para el equipo de VYRA.{" "}
             {session.userId ? (
               <Link className="under-link" href="/panel">
-                Volver a mi panel ↗
+                Volver a mi panel <Icon name="arrow" />
               </Link>
             ) : (
               <Link className="under-link" href="/login?next=/admin">
-                Iniciar sesión ↗
+                Iniciar sesión <Icon name="arrow" />
               </Link>
             )}
           </p>
@@ -259,6 +261,7 @@ export default function AdminPage() {
                 <tr>
                   <th>Creador</th>
                   <th>Estado</th>
+                  <th>Tipo</th>
                   <th>Verificado</th>
                   <th>Comisión</th>
                   <th>Acciones</th>
@@ -293,7 +296,18 @@ export default function AdminPage() {
                         />
                       )}
                     </td>
-                    <td>{c.is_verified ? "✓" : "—"}</td>
+                    <td>
+                      <select
+                        className="auth-input"
+                        value={c.content_type}
+                        aria-label="Tipo de contenido"
+                        onChange={(e) => run("Tipo de contenido", () => sb.from("creators").update({ content_type: e.target.value }).eq("id", c.id))}
+                      >
+                        <option value="general">General</option>
+                        <option value="adult">+18</option>
+                      </select>
+                    </td>
+                    <td>{c.is_verified ? "Sí" : "—"}</td>
                     <td>
                       <CommissionInput
                         value={c.commission}
@@ -347,11 +361,11 @@ export default function AdminPage() {
                           )
                         }
                       >
-                        {c.is_verified ? "Quitar ✓" : "Verificar ✓"}
+                        {c.is_verified ? "Quitar verificación" : "Verificar"}
                       </button>
                       {c.status === "active" && (
                         <Link className="mini-btn" href={`/creador/${c.username}`} target="_blank">
-                          Ver ↗
+                          Ver <Icon name="arrow" />
                         </Link>
                       )}
                     </td>
@@ -646,7 +660,7 @@ function PortfolioAdmin({ userId, onFlash }: { userId: string; onFlash: (m: { ok
         )}
         <div className="ce-actions">
           <button className="button button-primary" disabled={busy} type="submit">
-            {busy ? "Subiendo…" : "Agregar al portafolio"} <span>↗</span>
+            {busy ? "Subiendo…" : "Agregar al portafolio"} <Icon name="arrow" />
           </button>
         </div>
       </form>
@@ -727,7 +741,7 @@ function TelegramConnect({ onDone }: { onDone: (m: { ok: boolean; text: string }
           onDone(res.ok ? { ok: true, text: `Bot @${j.bot} conectado.` } : { ok: false, text: j.error ?? "Error" });
         }}
       >
-        {busy ? "Conectando…" : "Conectar bot de Telegram"} <span>↗</span>
+        {busy ? "Conectando…" : "Conectar bot de Telegram"} <Icon name="arrow" />
       </button>
     </>
   );
@@ -770,15 +784,15 @@ function KycReview({ k, plans, onDecide }: { k?: KycRow; plans: number; onDecide
   return (
     <div>
       <button className="mini-btn" onClick={() => setOpen((o) => !o)}>
-        Identidad: {KYC_LABEL[status]} {open ? "▲" : "▼"}
+        Identidad: {KYC_LABEL[status]} <Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
       </button>
       {open && (
         <div className="kyc-box">
-          <div>Planes activos: <b>{plans}</b> {plans === 0 && "⚠"}</div>
+          <div>Planes activos: <b>{plans}</b> {plans === 0 && <span className="warn-txt">falta</span>}</div>
           <div>Nombre legal: <b>{k?.legal_name ?? "—"}</b></div>
-          <div>Nacimiento: {k?.birthdate ?? "—"} {age !== null && <b>({age} años{age < 18 ? " ⚠ MENOR" : ""})</b>} · {k?.country ?? "—"}</div>
-          <div>Cobro: {k?.stripe_ready ? "Stripe ✓ (depósito automático)" : k?.stripe_account_id ? "Stripe (le faltan datos)" : `${k?.payout_method ?? "—"} · ${k?.payout_details ?? "—"}`}</div>
-          <div>Contrato: {k?.agreement_accepted_at ? new Date(k.agreement_accepted_at).toLocaleDateString("es-MX") : "sin aceptar ⚠"}</div>
+          <div>Nacimiento: {k?.birthdate ?? "—"} {age !== null && <b>({age} años{age < 18 ? " — MENOR DE EDAD" : ""})</b>} · {k?.country ?? "—"}</div>
+          <div>Cobro: {k?.stripe_ready ? "Stripe conectado (depósito automático)" : k?.stripe_account_id ? "Stripe (le faltan datos)" : `${k?.payout_method ?? "—"} · ${k?.payout_details ?? "—"}`}</div>
+          <div>Contrato: {k?.agreement_accepted_at ? new Date(k.agreement_accepted_at).toLocaleDateString("es-MX") : "sin aceptar"}</div>
           {k?.kyc_note && <div>Nota: {k.kyc_note}</div>}
           <div style={{ marginTop: 6 }}>
             <button className="mini-btn" disabled={!k?.id_doc_path} onClick={() => view(k?.id_doc_path ?? null)}>Ver identificación</button>
@@ -1033,7 +1047,7 @@ function InviteForm({ onDone }: { onDone: (m: { ok: boolean; text: string }) => 
           onChange={(e) => setEmail(e.target.value)}
         />
         <button className="button button-primary" disabled={busy} type="submit">
-          {busy ? "Enviando…" : "Enviar invitación"} <span>↗</span>
+          {busy ? "Enviando…" : "Enviar invitación"} <Icon name="arrow" />
         </button>
       </form>
     </>

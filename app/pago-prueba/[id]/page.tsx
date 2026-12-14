@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabaseClient";
 import { authHeader } from "@/lib/access";
+import Icon from "@/components/Icon";
 
 // Página de pago de la PASARELA DE PRUEBA (hace el papel del formulario de
 // Stripe). No cobra tarjetas reales.
@@ -75,7 +76,7 @@ export default function PagoPrueba({ params }: { params: Promise<{ id: string }>
         {s && s.status !== "open" && (
           <p className="hero-lead">
             Este pago ya se procesó.{" "}
-            <a className="under-link" href={`/pago/resultado?c=${id}`}>Ver resultado ↗</a>
+            <a className="under-link" href={`/pago/resultado?c=${id}`}>Ver resultado <Icon name="arrow" /></a>
           </p>
         )}
         {s && s.status === "open" && (
@@ -92,7 +93,7 @@ export default function PagoPrueba({ params }: { params: Promise<{ id: string }>
               <input className="auth-input" placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value)} />
             </div>
             <button className="button button-primary" disabled={busy} type="submit">
-              {busy ? "Procesando…" : `Pagar $${Number(s.amount_usd).toFixed(2)}`} <span>↗</span>
+              {busy ? "Procesando…" : `Pagar $${Number(s.amount_usd).toFixed(2)}`} <Icon name="arrow" />
             </button>
             {msg && <div className="auth-msg">{msg}</div>}
           </form>

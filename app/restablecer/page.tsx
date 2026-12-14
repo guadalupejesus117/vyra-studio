@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabaseClient";
+import Icon from "@/components/Icon";
 
 // Llega aquí desde el correo de "recuperar contraseña" o de invitación.
 // Supabase abre la sesión con el enlace; aquí se define la contraseña nueva.
@@ -70,7 +71,7 @@ export default function Restablecer() {
               onChange={(e) => setPw2(e.target.value)}
             />
             <button className="button button-primary" disabled={busy} type="submit">
-              {busy ? "Guardando…" : "Guardar y entrar"} <span>↗</span>
+              {busy ? "Guardando…" : "Guardar y entrar"} <Icon name="arrow" />
             </button>
           </form>
         )}

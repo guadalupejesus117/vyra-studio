@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchMyAccess } from "@/lib/access";
+import Icon from "@/components/Icon";
 
 type CS = { status: string; amount_usd: number; creator_id: string; creators: { display_name: string; username: string } | null };
 
@@ -51,23 +52,23 @@ function Result() {
       )}
       {cs?.status === "paid" && (
         <div className="access-box">
-          <div className="access-title">✓ Pago aprobado · ${Number(cs.amount_usd).toFixed(2)} USD</div>
+          <div className="access-title"><Icon name="check" /> Pago aprobado · ${Number(cs.amount_usd).toFixed(2)} USD</div>
           <div className="access-sub">Tu suscripción a {name} está activa.</div>
           {access ? (
             <a className="button button-primary" href={access.link} target="_blank" rel="noreferrer">
-              {access.personal ? "Entrar con mi invitación de Telegram ↗" : "Abrir canal de Telegram ↗"}
+              {access.personal ? "Entrar con mi invitación de Telegram" : "Abrir canal de Telegram"} <Icon name="arrow" />
             </a>
           ) : (
             <div className="access-sub">El creador aún está configurando su canal privado.</div>
           )}
-          <Link className="under-link" href="/panel">Ir a mis suscripciones ↗</Link>
+          <Link className="under-link" href="/panel">Ir a mis suscripciones <Icon name="arrow" /></Link>
         </div>
       )}
       {cs?.status === "failed" && (
         <p className="hero-lead">
           El pago fue rechazado. No se hizo ningún cargo.{" "}
           {cs.creators && (
-            <Link className="under-link" href={`/creador/${cs.creators.username}`}>Intentar de nuevo ↗</Link>
+            <Link className="under-link" href={`/creador/${cs.creators.username}`}>Intentar de nuevo <Icon name="arrow" /></Link>
           )}
         </p>
       )}

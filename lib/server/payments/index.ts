@@ -2,14 +2,57 @@ import "server-only";
 import { sandbox } from "./sandbox";
 import { ccbill } from "./ccbill";
 import { stripeProvider } from "./stripe";
+import { verotel } from "./verotel";
+import { nowpayments } from "./nowpayments";
 import type { PaymentProvider } from "./types";
 
-const PROVIDERS: Record<string, PaymentProvider> = { sandbox, ccbill, stripe: stripeProvider };
+const PROVIDERS: Record<string, PaymentProvider> = { sandbox, ccbill, stripe: stripeProvider, verotel, nowpayments };
 
+// Qué pasarela usa cada tipo de creadora (todo se configura en Vercel):
+//   CARD_PROVIDER        creadoras generales  → stripe (o sandbox para pruebas)
+//   ADULT_CARD_PROVIDER  creadoras +18        → ccbill o verotel (NUNCA stripe)
+//   CRYPTO_PROVIDER      todas, opcional      → nowpayments (o sandbox)
+// PAYMENT_PROVIDER se sigue aceptando como nombre antiguo de CARD_PROVIDER.
+
+export type ContentType = "general" | "adult";
+export type PayMethod = "card" | "crypto";
+
+const ADULT_OK = new Set(["ccbill", "verotel", "sandbox"]);
+
+function get(id: string | undefined): PaymentProvider | null {
+  return id ? PROVIDERS[id] ?? null : null;
+}
+
+export function providerFor(kind: ContentType, method: PayMethod): PaymentProvider | null {
+  if (method === "crypto") return get(process.env.CRYPTO_PROVIDER);
+  if (kind === "adult") {
+    const id = process.env.ADULT_CARD_PROVIDER;
+    if (!id) return null;
+    if (!ADULT_OK.has(id)) throw new Error(`ADULT_CARD_PROVIDER=${id} no permitido: Stripe no acepta contenido +18.`);
+    return get(id);
+  }
+  return get(process.env.CARD_PROVIDER || process.env.PAYMENT_PROVIDER || "sandbox");
+}
+
+/** Qué opciones de pago ve el fan en la página de una creadora */
+export function paymentOptions(kind: ContentType) {
+  let card: PaymentProvider | null = null;
+  try {
+    card = providerFor(kind, "card");
+  } catch {
+    card = null;
+  }
+  const crypto = providerFor(kind, "crypto");
+  return {
+    card: card ? { id: card.id, localCurrency: !!card.localCurrency } : null,
+    crypto: crypto ? { id: crypto.id } : null,
+  };
+}
+
+/** @deprecated se mantiene para código antiguo: pasarela de tarjeta general */
 export function activeProvider(): PaymentProvider {
-  const id = process.env.PAYMENT_PROVIDER || "sandbox";
-  const p = PROVIDERS[id];
-  if (!p) throw new Error(`PAYMENT_PROVIDER desconocido: ${id}`);
+  const p = providerFor("general", "card");
+  if (!p) throw new Error("No hay pasarela configurada");
   return p;
 }
 

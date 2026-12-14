@@ -3,11 +3,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Creator } from "@/lib/data";
+import Icon from "@/components/Icon";
+import AgeGate from "@/components/AgeGate";
 
 // Catálogo con buscador y filtro por categoría
 export default function CreatorGrid({ creators }: { creators: Creator[] }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
+  // Las creadoras +18 solo aparecen en su propia sección, después de confirmar la edad
+  const [adult, setAdult] = useState(false);
+  const [askAge, setAskAge] = useState(false);
+  const hasAdult = creators.some((c) => c.contentType === "adult");
   const cats = useMemo(
     () => Array.from(new Set(creators.map((c) => c.category).filter(Boolean))).sort(),
     [creators]
@@ -15,6 +21,7 @@ export default function CreatorGrid({ creators }: { creators: Creator[] }) {
   const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const shown = creators.filter(
     (c) =>
+      (adult ? c.contentType === "adult" : c.contentType !== "adult") &&
       (!cat || c.category === cat) &&
       (!q || norm(`${c.displayName} ${c.username} ${c.bio} ${c.category}`).includes(norm(q)))
   );
@@ -22,11 +29,17 @@ export default function CreatorGrid({ creators }: { creators: Creator[] }) {
     <>
       <div className="explore-tools">
         <input className="auth-input" placeholder="Buscar por nombre o tema…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className={`chip${!cat ? " on" : ""}`} onClick={() => setCat(null)}>Todas</button>
+        <button className={`chip${!cat && !adult ? " on" : ""}`} onClick={() => { setCat(null); setAdult(false); }}>Todas</button>
         {cats.map((c) => (
           <button key={c} className={`chip${cat === c ? " on" : ""}`} onClick={() => setCat(c)}>{c}</button>
         ))}
+        {hasAdult && (
+          <button className={`chip chip-adult${adult ? " on" : ""}`} onClick={() => (adult ? setAdult(false) : setAskAge(true))}>
+            +18
+          </button>
+        )}
       </div>
+      {askAge && <AgeGate onConfirm={() => { setAdult(true); setAskAge(false); setCat(null); }} />}
       {shown.length === 0 && <div className="panel-empty">No encontramos creadoras con esa búsqueda.</div>}
         <div className="creator-grid">
           {shown.map((c) => (
@@ -44,7 +57,7 @@ export default function CreatorGrid({ creators }: { creators: Creator[] }) {
                     c.avatarChar
                   )}
                 </div>
-                {c.isVerified && <span className="cc-badge">✓ Verificado</span>}
+                {c.isVerified && <span className="cc-badge"><Icon name="check" size={11} /> Verificado</span>}
               </div>
               <div className="cc-name">{c.displayName}</div>
               <div className="cc-cat">
@@ -57,7 +70,7 @@ export default function CreatorGrid({ creators }: { creators: Creator[] }) {
                   {c.plans.length ? Math.min(...c.plans.map((p) => p.priceUsd)) : 5}
                   <small> USD</small>
                 </span>
-                <span className="cc-go">Ver perfil ↗</span>
+                <span className="cc-go">Ver perfil <Icon name="arrow" /></span>
               </div>
             </Link>
           ))}

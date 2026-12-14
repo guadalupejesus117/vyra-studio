@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import Icon from "@/components/Icon";
 import {
   AREA_LABEL,
   REQUEST_STATUS_LABEL,
@@ -116,7 +117,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
         />
         <div className="ce-actions">
           <button className="button button-primary" disabled={busy} type="submit">
-            {busy ? "Enviando…" : "Enviar solicitud"} <span>↗</span>
+            {busy ? "Enviando…" : "Enviar solicitud"} <Icon name="arrow" />
           </button>
         </div>
         {msg && <div className={msg.ok ? "auth-msg ce-ok" : "auth-msg"}>{msg.text}</div>}

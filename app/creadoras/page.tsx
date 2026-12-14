@@ -3,6 +3,7 @@ import SiteHeader from "@/components/SiteHeader";
 import EarningsCalc from "@/components/EarningsCalc";
 import LazyScene from "@/components/LazyScene";
 import Showcase from "@/components/Showcase";
+import Icon from "@/components/Icon";
 
 export const metadata = { title: "Vende tu contenido con VYRA — Para creadoras" };
 
@@ -22,10 +23,10 @@ export default function Creadoras() {
         </p>
         <div className="hero-actions">
           <Link className="button button-primary" href="/login?creadora=1">
-            Crear mi cuenta de creadora <span>↗</span>
+            Crear mi cuenta de creadora <Icon name="arrow" />
           </Link>
           <Link className="text-link" href="/servicios">
-            Ver servicios de Studio y Management ↗
+            Ver servicios de Studio y Management <Icon name="arrow" />
           </Link>
         </div>
 

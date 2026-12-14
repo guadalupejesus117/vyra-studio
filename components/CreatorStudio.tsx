@@ -5,7 +5,9 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { authHeader } from "@/lib/access";
 import ThemeFrame from "@/components/ThemeFrame";
+import CreatorProfile from "@/components/CreatorProfile";
 import { ACCENTS, FONTS, TEMPLATES, cleanTheme, resolveTheme, type ThemeConfig } from "@/lib/themes";
+import Icon from "@/components/Icon";
 
 // Alta guiada de creadora, en 5 pasos:
 // 1 Perfil · 2 Planes · 3 Identidad · 4 Cobro · 5 Contrato -> revisión de VYRA -> vende.
@@ -22,6 +24,7 @@ type Creator = {
   status: string;
   commission: number;
   theme: ThemeConfig | null;
+  content_type: "general" | "adult";
 };
 type Plan = {
   id: string;
@@ -87,7 +90,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
     if (!supabase) return;
     const { data: c } = await supabase
       .from("creators")
-      .select("id, username, display_name, category, bio, avatar_url, preview_urls, links, status, commission, theme")
+      .select("id, username, display_name, category, bio, avatar_url, preview_urls, links, status, commission, theme, content_type")
       .eq("profile_id", userId)
       .maybeSingle();
     const cr = (c as Creator) ?? null;
@@ -121,7 +124,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
   const doneAll: Record<Step, boolean> = { ...done, estilo: !!creator?.theme && Object.keys(creator.theme).length > 0 };
   const steps: { key: Step; label: string }[] = [
     { key: "perfil", label: "1. Tu página" },
-    { key: "estilo", label: "🎨 Estilo" },
+    { key: "estilo", label: "Diseño de tu página" },
     { key: "planes", label: "2. Planes y precios" },
     { key: "identidad", label: "3. Identidad" },
     { key: "cobro", label: "4. Cómo te pagamos" },
@@ -146,7 +149,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
             disabled={s.key !== "perfil" && !creator}
             onClick={() => setStep(s.key)}
           >
-            {doneAll[s.key] ? "✓ " : ""}
+            {doneAll[s.key] && <Icon name="check" size={13} />}
             {s.label}
           </button>
         ))}
@@ -156,14 +159,14 @@ export default function CreatorStudio({ userId }: { userId: string }) {
         <ProfileStep userId={userId} creator={creator} onSaved={async () => { await load(); next("perfil"); }} />
       )}
       {step === "estilo" && creator && (
-        <StyleStep userId={userId} creator={creator} onSaved={async () => { await load(); next("estilo"); }} />
+        <StyleStep userId={userId} creator={creator} plans={plans} onSaved={async () => { await load(); next("estilo"); }} />
       )}
-      {step === "planes" && creator && <PlansStep creatorId={creator.id} plans={plans} reload={load} onNext={() => next("planes")} />}
+      {step === "planes" && creator && <PlansStep creatorId={creator.id} plans={plans} commission={creator.commission} reload={load} onNext={() => next("planes")} />}
       {step === "identidad" && creator && (
         <IdentityStep userId={userId} creatorId={creator.id} priv={priv} onSaved={async () => { await load(); next("identidad"); }} />
       )}
       {step === "cobro" && creator && (
-        <PayoutStep creatorId={creator.id} priv={priv} onSaved={async () => { await load(); next("cobro"); }} />
+        <PayoutStep creatorId={creator.id} adult={creator.content_type === "adult"} priv={priv} onSaved={async () => { await load(); next("cobro"); }} />
       )}
       {step === "contrato" && creator && (
         <AgreementStep creatorId={creator.id} priv={priv} commission={creator.commission} onSaved={load} />
@@ -192,7 +195,7 @@ function StatusCard({
     const url = typeof window !== "undefined" ? `${window.location.origin}/creador/${creator.username}` : "";
     return (
       <div className="access-box">
-        <div className="access-title">✓ Tu página está publicada y vendiendo</div>
+        <div className="access-title"><Icon name="check" /> Tu página está publicada y vendiendo</div>
         <div className="access-sub">Comparte tu enlace en tus redes, bio de Instagram, TikTok, X…</div>
         <div className="admin-row-form" style={{ margin: 0 }}>
           <input className="auth-input" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
@@ -207,7 +210,7 @@ function StatusCard({
             {copied ? "¡Copiado!" : "Copiar enlace"}
           </button>
           <Link className="button button-light" href={`/creador/${creator.username}`} target="_blank">
-            Ver mi página ↗
+            Ver mi página <Icon name="arrow" />
           </Link>
         </div>
       </div>
@@ -254,6 +257,7 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
   const [displayName, setDisplayName] = useState(creator?.display_name ?? "");
   const [username, setUsername] = useState(creator?.username ?? "");
   const [category, setCategory] = useState(creator?.category ?? "");
+  const [contentType, setContentType] = useState<"general" | "adult">(creator?.content_type ?? "general");
   const [bio, setBio] = useState(creator?.bio ?? "");
   const [instagram, setInstagram] = useState(creator?.links?.instagram ?? "");
   const [tiktok, setTiktok] = useState(creator?.links?.tiktok ?? "");
@@ -315,6 +319,7 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
         username: uname,
         display_name: displayName.trim(),
         category: category.trim() || null,
+        content_type: contentType,
         bio: bio.trim() || null,
         telegram_channel: telegram.trim() || null,
         telegram_chat_id: chatId.trim() || null,
@@ -360,6 +365,18 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
       <div className="ce-hint">
         Tu página será <b>/creador/{slugify(username || displayName) || "usuario"}</b>
       </div>
+      <label className="ce-label">Tipo de contenido</label>
+      <div className="pay-methods" role="radiogroup" aria-label="Tipo de contenido">
+        <button type="button" role="radio" aria-checked={contentType === "general"} disabled={creator?.status === "active"} className={`pay-method${contentType === "general" ? " on" : ""}`} onClick={() => setContentType("general")}>
+          <b>General</b>
+          <small>Lifestyle, fitness, arte, música, educación… Cobro con tarjeta (Stripe) o cripto.</small>
+        </button>
+        <button type="button" role="radio" aria-checked={contentType === "adult"} disabled={creator?.status === "active"} className={`pay-method${contentType === "adult" ? " on" : ""}`} onClick={() => setContentType("adult")}>
+          <b>Solo adultos (+18)</b>
+          <small>Tu página pide confirmar la edad. Cobro con cripto (y tarjeta cuando se active el procesador +18).</small>
+        </button>
+      </div>
+      {creator?.status === "active" && <p className="ce-help">Para cambiar el tipo de contenido, pídeselo a VYRA.</p>}
       <label className="ce-label">Categoría</label>
       <input className="auth-input" placeholder="ej. Lifestyle, Fitness, Cosplay…" value={category} onChange={(e) => setCategory(e.target.value)} />
       <label className="ce-label">Descripción (qué van a recibir tus suscriptores)</label>
@@ -399,7 +416,7 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
 
       <div className="ce-actions">
         <button className="button button-primary" disabled={busy} type="submit">
-          {busy ? "Guardando…" : creator ? "Guardar y seguir" : "Crear mi página y seguir"} <span>↗</span>
+          {busy ? "Guardando…" : creator ? "Guardar y seguir" : "Crear mi página y seguir"} <Icon name="arrow" />
         </button>
       </div>
       <Msg m={msg} />
@@ -409,7 +426,7 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
 
 // ---------- 2. Planes ----------
 
-function PlansStep({ creatorId, plans, reload, onNext }: { creatorId: string; plans: Plan[]; reload: () => Promise<void>; onNext: () => void }) {
+function PlansStep({ creatorId, plans, commission, reload, onNext }: { creatorId: string; plans: Plan[]; commission: number; reload: () => Promise<void>; onNext: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save(p: Partial<Plan> & { id?: string }) {
@@ -437,11 +454,12 @@ function PlansStep({ creatorId, plans, reload, onNext }: { creatorId: string; pl
   return (
     <div className="creator-editor">
       <p className="ce-intro">
-        Tus suscriptores eligen un plan y se les cobra automáticamente cada periodo hasta que cancelen.
-        Recomendado: un plan mensual accesible ($5–$15) y, si quieres, uno largo con descuento.
+        <b>Tú decides cuánto cobras.</b> Pon el precio de cada plan (de $3 a $500 USD) y debajo ves al
+        instante cuánto te llega. A tus suscriptores se les cobra solo cada periodo hasta que cancelen.
+        Lo que mejor funciona: un plan mensual accesible ($5–$15) y uno largo con descuento.
       </p>
       {plans.map((p) => (
-        <PlanRow key={p.id} plan={p} onSave={save} />
+        <PlanRow key={p.id} plan={p} commission={commission} onSave={save} />
       ))}
       {plans.length < 4 && (
         <>
@@ -449,6 +467,7 @@ function PlansStep({ creatorId, plans, reload, onNext }: { creatorId: string; pl
           <PlanRow
             key={`new-${plans.length}`}
             plan={{ id: "", name: plans.length ? "" : "Suscripción mensual", description: "", price_usd: 9, interval_days: 30, is_active: true, sort: plans.length }}
+            commission={commission}
             onSave={(p) => save({ ...p, id: undefined })}
           />
         </>
@@ -457,7 +476,7 @@ function PlansStep({ creatorId, plans, reload, onNext }: { creatorId: string; pl
       {plans.some((p) => p.is_active) && (
         <div className="ce-actions">
           <button type="button" className="button button-primary" onClick={onNext}>
-            Seguir <span>↗</span>
+            Seguir <Icon name="arrow" />
           </button>
         </div>
       )}
@@ -465,7 +484,7 @@ function PlansStep({ creatorId, plans, reload, onNext }: { creatorId: string; pl
   );
 }
 
-function PlanRow({ plan, onSave }: { plan: Plan; onSave: (p: Partial<Plan> & { id?: string }) => void }) {
+function PlanRow({ plan, commission, onSave }: { plan: Plan; commission: number; onSave: (p: Partial<Plan> & { id?: string }) => void }) {
   const [name, setName] = useState(plan.name);
   const [desc, setDesc] = useState(plan.description ?? "");
   const [price, setPrice] = useState(String(plan.price_usd));
@@ -482,7 +501,25 @@ function PlanRow({ plan, onSave }: { plan: Plan; onSave: (p: Partial<Plan> & { i
             </option>
           ))}
         </select>
-        <input className="auth-input" style={{ maxWidth: 120 }} type="number" min={3} max={500} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Precio USD" />
+        <label className="price-input">
+          <span>$</span>
+          <input type="number" min={3} max={500} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Precio USD" />
+          <span>USD</span>
+        </label>
+      </div>
+      <div className="price-net">
+        {(() => {
+          const v = Number(price);
+          if (!Number.isFinite(v) || v < 3 || v > 500) return <span className="warn-txt">El precio va de $3 a $500 USD</span>;
+          const net = v * (1 - Number(commission));
+          const per = INTERVALS.find((i) => i.days === days)?.label.split(" ")[0].toLowerCase() ?? "";
+          return (
+            <>
+              Recibes <b>${net.toFixed(2)} USD</b> por cada pago {per}
+              <span> · comisión de VYRA {Math.round(Number(commission) * 100)}% (${(v - net).toFixed(2)})</span>
+            </>
+          );
+        })()}
       </div>
       <input className="auth-input" placeholder="Qué incluye (opcional)" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <div className="admin-row-form" style={{ margin: 0 }}>
@@ -498,7 +535,7 @@ function PlanRow({ plan, onSave }: { plan: Plan; onSave: (p: Partial<Plan> & { i
         >
           {plan.id ? "Guardar plan" : "Agregar plan"}
         </button>
-        <span className="ce-hint">Precio en USD · el comprador paga en su moneda</span>
+        <span className="ce-hint">El comprador ve y paga el equivalente en su moneda</span>
       </div>
     </div>
   );
@@ -562,7 +599,7 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
         Para firmar contrato y pagarte, VYRA necesita confirmar quién eres y que eres mayor de edad. Estos
         datos son <b>privados</b>: solo los ve el equipo de VYRA y nunca aparecen en tu página.
       </p>
-      {approved && <div className="auth-msg ce-ok">✓ Identidad verificada.</div>}
+      {approved && <div className="auth-msg ce-ok">Identidad verificada.</div>}
       {priv?.kyc_status === "rejected" && <div className="auth-msg">Rechazada: {priv.kyc_note ?? "revisa tus documentos"}.</div>}
       <label className="ce-label">Nombre completo (como en tu identificación)</label>
       <input className="auth-input" value={legalName} onChange={(e) => setLegalName(e.target.value)} />
@@ -576,13 +613,13 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
           <input className="auth-input" placeholder="México" value={country} onChange={(e) => setCountry(e.target.value)} style={{ width: "100%" }} />
         </div>
       </div>
-      <label className="ce-label">Foto de tu identificación oficial (INE, pasaporte…) {priv?.id_doc_path && "· ya subida ✓"}</label>
+      <label className="ce-label">Foto de tu identificación oficial (INE, pasaporte…) {priv?.id_doc_path && "· ya subida"}</label>
       <input type="file" accept="image/*,application/pdf" className="ce-file" onChange={(e) => setIdFile(e.target.files?.[0] ?? null)} />
-      <label className="ce-label">Selfie sosteniendo tu identificación {priv?.selfie_path && "· ya subida ✓"}</label>
+      <label className="ce-label">Selfie sosteniendo tu identificación {priv?.selfie_path && "· ya subida"}</label>
       <input type="file" accept="image/*" className="ce-file" onChange={(e) => setSelfieFile(e.target.files?.[0] ?? null)} />
       <div className="ce-actions">
         <button className="button button-primary" disabled={busy} type="submit">
-          {busy ? "Enviando…" : "Enviar verificación y seguir"} <span>↗</span>
+          {busy ? "Enviando…" : "Enviar verificación y seguir"} <Icon name="arrow" />
         </button>
       </div>
       <Msg m={msg} />
@@ -605,7 +642,7 @@ const CONNECT_COUNTRIES: [string, string][] = [
   ["BR", "Brasil"],
 ];
 
-function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Private | null; onSaved: () => void }) {
+function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; adult: boolean; priv: Private | null; onSaved: () => void }) {
   const [method, setMethod] = useState(priv?.payout_method && priv.payout_method !== "stripe" ? priv.payout_method : "paypal");
   const [details, setDetails] = useState(priv?.payout_method !== "stripe" ? priv?.payout_details ?? "" : "");
   const [country, setCountry] = useState("MX");
@@ -683,9 +720,16 @@ function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Pri
         comisión y el resto es tuyo. Elige cómo quieres recibirlo:
       </p>
 
+      {adult && (
+        <p className="ce-help">
+          Tu página es +18: Stripe no acepta ese contenido, así que VYRA recibe los cobros y te paga tu parte
+          cada semana por transferencia, PayPal o cripto.
+        </p>
+      )}
+      {!adult && (
       <div className="payout-option">
         <div className="payout-head">
-          <b>⚡ Depósito automático con Stripe</b> <span className="tag-reco">Recomendado</span>
+          <b><Icon name="bolt" /> Depósito automático con Stripe</b> <span className="tag-reco">Recomendado</span>
         </div>
         <p className="ce-help">
           Conectas tu cuenta una sola vez (Stripe te pide tus datos y tu cuenta bancaria) y cada venta te
@@ -697,9 +741,9 @@ function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Pri
           <p className="ce-help">Aún no está activado en VYRA. Mientras, usa la opción de abajo.</p>
         ) : st.ready ? (
           <>
-            <div className="auth-msg ce-ok">✓ Cuenta de Stripe conectada. Tus ventas se depositan solas.</div>
+            <div className="auth-msg ce-ok">Cuenta de Stripe conectada. Tus ventas se depositan solas.</div>
             <button type="button" className="button button-light" onClick={openDashboard}>
-              Ver mis depósitos ↗
+              Ver mis depósitos <Icon name="arrow" />
             </button>
           </>
         ) : (
@@ -716,13 +760,14 @@ function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Pri
                 </select>
               )}
               <button type="button" className="button button-primary" disabled={busy} onClick={connect}>
-                {busy ? "Abriendo Stripe…" : st.connected ? "Continuar en Stripe" : "Conectar con Stripe"} <span>↗</span>
+                {busy ? "Abriendo Stripe…" : st.connected ? "Continuar en Stripe" : "Conectar con Stripe"} <Icon name="arrow" />
               </button>
             </div>
             <p className="ce-help">¿Tu país no está en la lista? Usa PayPal o cripto abajo y VYRA te paga tu saldo.</p>
           </>
         )}
       </div>
+      )}
 
       <form className="payout-option" onSubmit={save}>
         <div className="payout-head">
@@ -745,7 +790,7 @@ function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Pri
         />
         <div className="ce-actions">
           <button className="button button-primary" disabled={busy} type="submit">
-            {busy ? "Guardando…" : "Guardar y seguir"} <span>↗</span>
+            {busy ? "Guardando…" : "Guardar y seguir"} <Icon name="arrow" />
           </button>
         </div>
       </form>
@@ -754,126 +799,181 @@ function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Pri
   );
 }
 
-// ---------- Estilo de la página ----------
+// ---------- Diseño de la página ----------
 
-function StyleStep({ userId, creator, onSaved }: { userId: string; creator: Creator; onSaved: () => void }) {
+function ImageDrop({ label, url, cover, busy, onFile, onClear }: { label: string; url: string | null | undefined; cover?: boolean; busy: boolean; onFile: (f: File) => void; onClear: () => void }) {
+  return (
+    <>
+      <label className={`de-drop${url ? " has" : ""}${cover ? " cover" : ""}`} style={url ? { backgroundImage: `url("${url}")` } : undefined}>
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} aria-label={label} />
+        <span className="de-drop-txt">
+          <Icon name="image" size={20} />
+          {busy ? "Subiendo…" : url ? "Cambiar imagen" : label}
+        </span>
+      </label>
+      {url && (
+        <button type="button" className="de-link" onClick={onClear}>
+          Quitar imagen
+        </button>
+      )}
+    </>
+  );
+}
+
+function StyleStep({ userId, creator, plans, onSaved }: { userId: string; creator: Creator; plans: Plan[]; onSaved: () => void }) {
   const init = resolveTheme(creator.theme);
-  const [template, setTemplate] = useState(init.tpl.key);
-  const [accent, setAccent] = useState(init.accent);
-  const [font, setFont] = useState(init.font.key);
-  const [bgUrl, setBgUrl] = useState<string | null>(creator.theme?.bg_url ?? null);
+  const [t, setT] = useState<ThemeConfig>({
+    template: init.tpl.key,
+    accent: init.accent,
+    font: init.font.key,
+    cover_url: init.coverUrl,
+    bg_url: init.bgUrl,
+    overlay: init.overlay,
+    blur: init.blur,
+  });
+  const [uploading, setUploading] = useState<"cover" | "bg" | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const theme: ThemeConfig = { template, accent, font, bg_url: bgUrl };
+  const set = (p: Partial<ThemeConfig>) => setT((x) => ({ ...x, ...p }));
 
-  function pickTemplate(k: string) {
-    setTemplate(k);
-    const t = TEMPLATES.find((x) => x.key === k);
-    if (t) setAccent(t.accent);
-  }
-
-  async function uploadBg(file: File | undefined) {
-    if (!file) return;
-    if (file.size > 3 * 1024 * 1024) return setMsg({ ok: false, text: "La imagen debe pesar menos de 3 MB." });
-    setBusy(true);
+  async function upload(file: File, kind: "cover" | "bg") {
+    if (file.size > 5 * 1024 * 1024) return setMsg({ ok: false, text: "La imagen debe pesar menos de 5 MB." });
+    setUploading(kind);
+    setMsg(null);
     try {
-      const url = await uploadPublic(userId, file, "fondo");
-      setBgUrl(url);
-      setTemplate("personalizado");
+      const url = await uploadPublic(userId, file, kind === "cover" ? "portada" : "fondo");
+      set(kind === "cover" ? { cover_url: url } : { bg_url: url });
     } catch (err) {
       setMsg({ ok: false, text: errText(err, "No se pudo subir la imagen.") });
     } finally {
-      setBusy(false);
+      setUploading(null);
     }
   }
 
   async function save() {
     if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.from("creators").update({ theme: cleanTheme(theme) }).eq("id", creator.id);
+    const { error } = await supabase.from("creators").update({ theme: cleanTheme(t) }).eq("id", creator.id);
     setBusy(false);
     if (error) return setMsg({ ok: false, text: errText(error, "No se pudo guardar.") });
-    setMsg({ ok: true, text: "¡Listo! Tu página ya se ve así." });
+    setMsg({ ok: true, text: "Guardado. Tu página ya se ve así." });
     onSaved();
   }
 
+  const active = plans.filter((p) => p.is_active);
+  const sample = active.length ? active : [{ id: "x", name: "Suscripción mensual", price_usd: 9, interval_days: 30 } as Plan];
+
   return (
     <div className="creator-editor style-step">
-      <p className="ce-intro">Elige cómo se ve tu página. Lo que cambies se ve al instante en la vista previa.</p>
+      <div className="style-layout">
+        <div>
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="image" /> Portada</h3>
+            <p className="de-help">La imagen ancha de arriba. Recomendado: horizontal, 1600 × 500 px o más.</p>
+            <ImageDrop label="Subir portada" url={t.cover_url} cover busy={uploading === "cover"} onFile={(f) => upload(f, "cover")} onClear={() => set({ cover_url: null })} />
+          </div>
 
-      <label className="ce-label">Plantilla</label>
-      <div className="tpl-grid">
-        {TEMPLATES.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            className={`tpl-chip${template === t.key ? " on" : ""}`}
-            style={{ background: t.bg, color: t.light ? "#2a1638" : "#fff" }}
-            onClick={() => pickTemplate(t.key)}
-            aria-pressed={template === t.key}
-          >
-            <span>{t.emoji}</span> {t.name}
-          </button>
-        ))}
-      </div>
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="layers" /> Fondo de la página</h3>
+            <p className="de-help">Una foto tuya detrás de todo. Si no subes una, se usa el ambiente que elijas abajo.</p>
+            <ImageDrop label="Subir imagen de fondo" url={t.bg_url} busy={uploading === "bg"} onFile={(f) => upload(f, "bg")} onClear={() => set({ bg_url: null })} />
+            {t.bg_url && (
+              <>
+                <div className="de-row">
+                  <span className="de-help" style={{ minWidth: 90 }}>Oscurecer</span>
+                  <input className="de-range" type="range" min={0} max={85} value={t.overlay ?? 45} onChange={(e) => set({ overlay: Number(e.target.value) })} aria-label="Oscurecer fondo" />
+                </div>
+                <label className="de-check">
+                  <input type="checkbox" checked={!!t.blur} onChange={(e) => set({ blur: e.target.checked })} /> Desenfocar el fondo (el texto se lee mejor)
+                </label>
+              </>
+            )}
+          </div>
 
-      {template === "personalizado" && (
-        <>
-          <label className="ce-label">Tu foto de fondo (usa solo imágenes tuyas o con permiso)</label>
-          <input type="file" accept="image/*" className="ce-file" onChange={(e) => uploadBg(e.target.files?.[0])} />
-        </>
-      )}
-
-      <label className="ce-label">Color</label>
-      <div className="swatches">
-        {ACCENTS.map((a) => (
-          <button key={a} type="button" className={`swatch${accent === a ? " on" : ""}`} style={{ background: a }} onClick={() => setAccent(a)} aria-label={`Color ${a}`} />
-        ))}
-        <label className="swatch swatch-custom" title="Otro color">
-          <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Elegir otro color" />
-        </label>
-      </div>
-
-      <label className="ce-label">Letra del nombre</label>
-      <div className="font-row">
-        {FONTS.map((f) => (
-          <button key={f.key} type="button" className={`font-chip${font === f.key ? " on" : ""}`} style={{ fontFamily: f.css }} onClick={() => setFont(f.key)}>
-            {f.name}
-          </button>
-        ))}
-      </div>
-
-      <label className="ce-label">Vista previa</label>
-      <div className="style-preview">
-        <ThemeFrame theme={theme}>
-          <div className="profile-hero sp-hero">
-            <div className="profile-av">
-              {creator.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={creator.avatar_url} alt="" />
-              ) : (
-                creator.display_name.charAt(0)
-              )}
-            </div>
-            <div>
-              <h2 className="profile-name">{creator.display_name}</h2>
-              <div className="profile-cat">{creator.category || "Creadora"}</div>
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="grid" /> Ambiente</h3>
+            <div className="tpl-grid">
+              {TEMPLATES.map((x) => (
+                <button key={x.key} type="button" className={`tpl-chip${t.template === x.key ? " on" : ""}`} onClick={() => set({ template: x.key, accent: x.accent })} aria-pressed={t.template === x.key}>
+                  <i style={{ background: x.bg }} />
+                  <span>{x.name}</span>
+                </button>
+              ))}
             </div>
           </div>
-          <div className="plan-card sp-plan">
-            <div className="plan-name">Suscripción mensual</div>
-            <span className="button button-primary">Suscribirse</span>
-          </div>
-        </ThemeFrame>
-      </div>
 
-      <div className="ce-actions">
-        <button className="button button-primary" disabled={busy} type="button" onClick={save}>
-          {busy ? "Guardando…" : "Guardar estilo"} <span>↗</span>
-        </button>
-        <a className="button button-light" href={`/creador/${creator.username}`} target="_blank" rel="noreferrer">Ver mi página ↗</a>
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="palette" /> Color de acento</h3>
+            <p className="de-help">Botones, insignia de verificada y detalles.</p>
+            <div className="swatches">
+              {ACCENTS.map((a) => (
+                <button key={a} type="button" className={`swatch${t.accent === a ? " on" : ""}`} style={{ background: a }} onClick={() => set({ accent: a })} aria-label={`Color ${a}`} />
+              ))}
+              <label className="swatch swatch-custom" title="Otro color">
+                <input type="color" value={t.accent} onChange={(e) => set({ accent: e.target.value })} aria-label="Elegir otro color" />
+              </label>
+            </div>
+          </div>
+
+          <div className="de-sec">
+            <h3 className="de-title">Tipografía del nombre</h3>
+            <div className="font-row">
+              {FONTS.map((f) => (
+                <button key={f.key} type="button" className={`font-chip${t.font === f.key ? " on" : ""}`} style={{ fontFamily: f.css }} onClick={() => set({ font: f.key })}>
+                  {f.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="ce-actions">
+            <button className="button button-primary" disabled={busy || !!uploading} type="button" onClick={save}>
+              {busy ? "Guardando…" : "Guardar diseño"} <Icon name="arrow" />
+            </button>
+            <a className="button button-light" href={`/creador/${creator.username}`} target="_blank" rel="noreferrer">
+              Ver mi página <Icon name="arrow" />
+            </a>
+          </div>
+          <Msg m={msg} />
+        </div>
+
+        <div className="style-live">
+          <span className="style-live-label">Vista previa</span>
+          <div className="style-preview">
+            <ThemeFrame theme={t} contained>
+              <CreatorProfile
+                preview
+                c={{
+                  displayName: creator.display_name,
+                  username: creator.username,
+                  category: creator.category ?? "",
+                  bio: creator.bio ?? "",
+                  avatarUrl: creator.avatar_url,
+                  avatarChar: creator.display_name.charAt(0).toUpperCase(),
+                  isVerified: creator.status === "active",
+                  subscribers: 0,
+                  links: creator.links ?? {},
+                  previewUrls: (creator.preview_urls ?? []).slice(0, 3),
+                  theme: t,
+                }}
+                plans={
+                  <div className="plans-grid">
+                    {sample.slice(0, 2).map((p) => (
+                      <div className="plan-card" key={p.id}>
+                        <div className="plan-name">{p.name}</div>
+                        <div className="plan-right">
+                          <div className="plan-price">${Number(p.price_usd)}<small> USD</small></div>
+                          <span className="button button-primary">Suscribirse</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                }
+              />
+            </ThemeFrame>
+          </div>
+        </div>
       </div>
-      <Msg m={msg} />
     </div>
   );
 }
@@ -914,7 +1014,7 @@ function AgreementStep({ creatorId, priv, commission, onSaved }: { creatorId: st
         </ul>
       </div>
       {priv?.agreement_accepted_at ? (
-        <div className="auth-msg ce-ok">✓ Aceptado el {new Date(priv.agreement_accepted_at).toLocaleDateString("es-MX")}.</div>
+        <div className="auth-msg ce-ok">Aceptado el {new Date(priv.agreement_accepted_at).toLocaleDateString("es-MX")}.</div>
       ) : (
         <>
           <label className="age-check">
@@ -923,7 +1023,7 @@ function AgreementStep({ creatorId, priv, commission, onSaved }: { creatorId: st
           </label>
           <div className="ce-actions">
             <button className="button button-primary" disabled={!ok || busy} type="button" onClick={accept}>
-              {busy ? "Guardando…" : "Aceptar y enviar a revisión"} <span>↗</span>
+              {busy ? "Guardando…" : "Aceptar y enviar a revisión"} <Icon name="arrow" />
             </button>
           </div>
         </>

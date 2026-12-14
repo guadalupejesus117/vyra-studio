@@ -175,7 +175,7 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
             status: "active",
             started_at: new Date().toISOString(),
             ends_at: ends,
-            auto_renew: true,
+            auto_renew: ev.autoRenew ?? true,
             canceled_at: null,
             provider,
             provider_subscription_id: ev.subscriptionRef,
@@ -256,19 +256,22 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
 
     case "refund": {
       let subId: string | null = null;
+      let marked = false;
+      const status = ev.chargeback ? "chargeback" : "refunded";
       if (ev.transactionRef) {
         const { data } = await db
           .from("payments")
-          .update({ status: ev.chargeback ? "chargeback" : "refunded", commission_usd: 0, creator_net_usd: 0 })
+          .update({ status, commission_usd: 0, creator_net_usd: 0 })
           .eq("provider", provider)
           .eq("provider_ref", ev.transactionRef)
           .select("subscription_id")
           .maybeSingle();
         subId = (data as { subscription_id: string } | null)?.subscription_id ?? null;
+        marked = !!data;
       }
       if (!subId && ev.subscriptionRef) subId = (await subByRef(provider, ev.subscriptionRef))?.id ?? null;
       if (!subId && ev.customerRef) {
-        // Stripe: ubicar por cliente y marcar su último pago
+        // Stripe: ubicar por cliente
         const { data: s } = await db
           .from("subscriptions")
           .select("id")
@@ -278,21 +281,19 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
           .limit(1)
           .maybeSingle();
         subId = (s as { id: string } | null)?.id ?? null;
-        if (subId) {
-          const { data: last } = await db
-            .from("payments")
-            .select("id")
-            .eq("subscription_id", subId)
-            .eq("status", "paid")
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (last) {
-            await db
-              .from("payments")
-              .update({ status: ev.chargeback ? "chargeback" : "refunded", commission_usd: 0, creator_net_usd: 0 })
-              .eq("id", (last as { id: string }).id);
-          }
+      }
+      if (subId && !marked) {
+        // Sin referencia exacta del cobro: se marca su último pago cobrado
+        const { data: last } = await db
+          .from("payments")
+          .select("id")
+          .eq("subscription_id", subId)
+          .eq("status", "paid")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (last) {
+          await db.from("payments").update({ status, commission_usd: 0, creator_net_usd: 0 }).eq("id", (last as { id: string }).id);
         }
       }
       if (subId) {

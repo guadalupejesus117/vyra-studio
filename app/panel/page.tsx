@@ -10,6 +10,7 @@ import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
 import { authHeader, fetchMyAccess } from "@/lib/access";
 import CreatorEarnings from "@/components/CreatorEarnings";
 import { useSession } from "@/lib/useSession";
+import Icon from "@/components/Icon";
 
 type SubRow = {
   id: string;
@@ -125,7 +126,7 @@ export default function Panel() {
           <p className="hero-lead">
             No has iniciado sesión.{" "}
             <Link className="under-link" href="/login?next=/panel">
-              Inicia sesión ↗
+              Inicia sesión <Icon name="arrow" />
             </Link>
           </p>
         )}
@@ -140,7 +141,7 @@ export default function Panel() {
               <div className="demo-banner">
                 Eres administrador.{" "}
                 <Link className="under-link" href="/admin">
-                  Abrir panel de administración ↗
+                  Abrir panel de administración <Icon name="arrow" />
                 </Link>
               </div>
             )}
@@ -155,7 +156,7 @@ export default function Panel() {
                   Pide edición, producción o gestión de tu perfil. Verás aquí la respuesta y la
                   cotización.{" "}
                   <Link className="under-link" href="/servicios">
-                    Ver catálogo de servicios ↗
+                    Ver catálogo de servicios <Icon name="arrow" />
                   </Link>
                 </p>
                 <ServiceRequests userId={session.userId} />
@@ -166,7 +167,7 @@ export default function Panel() {
                   <b>¿Eres creadora de contenido?</b> Vende suscripciones a tu contenido exclusivo con
                   VYRA.{" "}
                   <button className="link-btn" onClick={() => setShowStudio(true)}>
-                    Empezar a vender ↗
+                    Empezar a vender <Icon name="arrow" />
                   </button>
                 </div>
               )
@@ -180,7 +181,7 @@ export default function Panel() {
               <div className="panel-empty">
                 Aún no tienes suscripciones.{" "}
                 <Link className="under-link" href="/explorar">
-                  Explorar creadores ↗
+                  Explorar creadores <Icon name="arrow" />
                 </Link>
               </div>
             )}
@@ -220,11 +221,11 @@ export default function Panel() {
                             target="_blank"
                             rel="noreferrer"
                           >
-                            Telegram ↗
+                            Telegram <Icon name="arrow" />
                           </a>
                         ) : (
                           <Link className="button button-light" href={`/creador/${uname}`}>
-                            {active ? "Ver" : "Renovar"} ↗
+                            {active ? "Ver" : "Renovar"} <Icon name="arrow" />
                           </Link>
                         )}
                       </div>

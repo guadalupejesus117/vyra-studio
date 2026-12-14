@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
+import Icon from "@/components/Icon";
 
 export default function Login() {
   const router = useRouter();
@@ -132,7 +133,7 @@ export default function Login() {
             </label>
           )}
           <button className="button button-primary" disabled={loading} type="submit">
-            {loading ? "..." : mode === "in" ? "Entrar" : "Registrarme"} <span>↗</span>
+            {loading ? "..." : mode === "in" ? "Entrar" : "Registrarme"} <Icon name="arrow" />
           </button>
         </form>
         {msg && <div className="auth-msg">{msg}</div>}

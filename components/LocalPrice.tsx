@@ -16,7 +16,9 @@ export default function LocalPrice({ usd }: { usd: number }) {
   const [text, setText] = useState<string | null>(null);
 
   useEffect(() => {
-    const region = (navigator.language.split("-")[1] || "").toUpperCase();
+    // País: del idioma del navegador o, si no lo dice, de su zona horaria
+    const TZ: Record<string, string> = { "America/Mexico_City": "MX", "America/Monterrey": "MX", "America/Tijuana": "MX", "America/Cancun": "MX", "America/Merida": "MX", "America/Chihuahua": "MX", "America/Hermosillo": "MX", "America/Bogota": "CO", "America/Argentina/Buenos_Aires": "AR", "America/Santiago": "CL", "America/Lima": "PE", "Europe/Madrid": "ES", "America/Sao_Paulo": "BR", "Europe/London": "GB", "America/Guatemala": "GT", "America/Santo_Domingo": "DO", "America/Montevideo": "UY", "America/Costa_Rica": "CR" };
+    const region = ((navigator.language.split("-")[1] || "").toUpperCase()) || TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || "";
     const cur = REGION_CURRENCY[region];
     if (!cur || cur === "USD") return;
     ratesPromise ??= fetch("/api/fx")
@@ -29,12 +31,13 @@ export default function LocalPrice({ usd }: { usd: number }) {
       const v = new Intl.NumberFormat(navigator.language, {
         style: "currency",
         currency: cur,
+        currencyDisplay: "narrowSymbol",
         maximumFractionDigits: 0,
       }).format(usd * r);
-      setText(`≈ ${v}`);
+      setText(`≈ ${v} ${cur}`);
     });
   }, [usd]);
 
   if (!text) return null;
-  return <div className="plan-sub">{text} en tu moneda</div>;
+  return <div className="plan-local">{text} aprox.</div>;
 }

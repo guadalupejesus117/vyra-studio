@@ -793,3 +793,31 @@ create policy portfolio_public_read on public.portfolio_items for select using (
 drop policy if exists portfolio_admin_write on public.portfolio_items;
 create policy portfolio_admin_write on public.portfolio_items for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+-- ============================================================
+-- Fase 9: categoría de cada creadora (general / +18) → decide la pasarela
+-- general → Stripe · +18 → CCBill o Verotel (nunca Stripe) · cripto para todas
+-- ============================================================
+alter table public.creators add column if not exists content_type text not null default 'general';
+do $$ begin
+  alter table public.creators add constraint creators_content_type_chk check (content_type in ('general', 'adult'));
+exception when duplicate_object then null; end $$;
+grant select (content_type) on public.creators to anon, authenticated;
+
+-- La creadora elige su categoría mientras está en revisión; ya aprobada, solo el admin la cambia.
+create or replace function public.protect_creator_content_type()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.status = 'active' then
+    new.content_type := old.content_type;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_creator_content_type on public.creators;
+create trigger protect_creator_content_type
+  before insert or update on public.creators
+  for each row execute function public.protect_creator_content_type();

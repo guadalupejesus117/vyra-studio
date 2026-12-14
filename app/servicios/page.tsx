@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { AREA_LABEL, getServices, priceLabel, type Area } from "@/lib/services";
+import Icon from "@/components/Icon";
 
 export const metadata = { title: "Servicios — VYRA STUDIO" };
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function Servicios() {
         <p className="hero-lead">
           Crea tu cuenta de creador y pide cualquier servicio desde tu panel.{" "}
           <Link className="under-link" href="/panel">
-            Ir a mi panel ↗
+            Ir a mi panel <Icon name="arrow" />
           </Link>
         </p>
         {AREAS.map((a) => {
