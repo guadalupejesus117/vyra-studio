@@ -16,7 +16,7 @@ import {
 // Panel de administración de VYRA. La pantalla se oculta a quien no es admin,
 // pero la protección real está en la base de datos (RLS con is_admin()).
 
-type Tab = "resumen" | "creadores" | "solicitudes" | "servicios" | "usuarios" | "ventas" | "payouts";
+type Tab = "resumen" | "creadores" | "solicitudes" | "servicios" | "usuarios" | "ventas" | "payouts" | "portafolio";
 
 type BalanceRow = {
   creator_id: string;
@@ -207,6 +207,7 @@ export default function AdminPage() {
     { key: "usuarios", label: "Usuarios" },
     { key: "ventas", label: "Suscripciones y pagos" },
     { key: "payouts", label: "Pagos a creadores" },
+    { key: "portafolio", label: "Portafolio" },
   ];
 
   return (
@@ -500,8 +501,9 @@ export default function AdminPage() {
         {loaded && tab === "payouts" && (
           <div className="admin-scroll">
             <p className="ce-intro">
-              Saldo = ventas cobradas − comisión de VYRA − lo ya pagado. Cuando le envíes dinero a
-              un creador (Paxum, transferencia, cripto…), regístralo aquí.
+              Saldo = ventas cobradas − comisión de VYRA − lo ya pagado. Las creadoras con Stripe
+              conectado reciben lo suyo solas (cuenta como pagado). A las demás envíales su saldo por
+              PayPal, transferencia o cripto y regístralo aquí.
             </p>
             <table className="admin-table">
               <thead>
@@ -547,8 +549,128 @@ export default function AdminPage() {
             )}
           </div>
         )}
+        {loaded && tab === "portafolio" && <PortfolioAdmin userId={session.userId!} onFlash={setFlash} />}
       </main>
     </>
+  );
+}
+
+type PortfolioItem = { id: string; title: string; kind: string; media_url: string; before_url: string | null; sort: number; is_public: boolean };
+
+function PortfolioAdmin({ userId, onFlash }: { userId: string; onFlash: (m: { ok: boolean; text: string }) => void }) {
+  const [items, setItems] = useState<PortfolioItem[]>([]);
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState("imagen");
+  const [file, setFile] = useState<File | null>(null);
+  const [before, setBefore] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase!.from("portfolio_items").select("*").order("sort");
+    setItems((data as PortfolioItem[]) ?? []);
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function up(f: File) {
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+    const path = `${userId}/portafolio_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    const r = await supabase!.storage.from("avatars").upload(path, f, { upsert: true, cacheControl: "86400" });
+    if (r.error) throw r.error;
+    return supabase!.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  }
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return onFlash({ ok: false, text: "Ponle un título." });
+    if (!file && !url.trim()) return onFlash({ ok: false, text: "Sube un archivo o pega un enlace." });
+    if (kind === "antes_despues" && !before) return onFlash({ ok: false, text: "Sube también la imagen de ANTES." });
+    setBusy(true);
+    try {
+      const media_url = file ? await up(file) : url.trim();
+      const before_url = kind === "antes_despues" && before ? await up(before) : null;
+      const { error } = await supabase!.from("portfolio_items").insert({ title: title.trim(), kind, media_url, before_url, sort: items.length });
+      if (error) throw error;
+      setTitle("");
+      setFile(null);
+      setBefore(null);
+      setUrl("");
+      onFlash({ ok: true, text: "Agregado al portafolio. Ya aparece en la portada." });
+      load();
+    } catch (err) {
+      onFlash({ ok: false, text: err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "No se pudo subir." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function patch(id: string, p: Partial<PortfolioItem>) {
+    await supabase!.from("portfolio_items").update(p).eq("id", id);
+    load();
+  }
+  async function remove(id: string) {
+    await supabase!.from("portfolio_items").delete().eq("id", id);
+    load();
+  }
+
+  return (
+    <div>
+      <p className="ce-intro">
+        Sube aquí tus trabajos reales (videos editados, fotos, antes/después). Aparecen en la portada y en
+        la página para creadoras, debajo de las demos. Usa solo material que tengas permiso de mostrar.
+      </p>
+      <form className="creator-editor" onSubmit={add}>
+        <label className="ce-label">Título</label>
+        <input className="auth-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Reel de lanzamiento — @creadora" />
+        <label className="ce-label">Tipo</label>
+        <select className="auth-input" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="imagen">Foto</option>
+          <option value="video">Video (mp4, máx. ~50 MB)</option>
+          <option value="antes_despues">Antes / después (2 fotos)</option>
+        </select>
+        {kind === "antes_despues" && (
+          <>
+            <label className="ce-label">Foto de ANTES</label>
+            <input type="file" accept="image/*" className="ce-file" onChange={(e) => setBefore(e.target.files?.[0] ?? null)} />
+          </>
+        )}
+        <label className="ce-label">{kind === "antes_despues" ? "Foto de DESPUÉS" : "Archivo"}</label>
+        <input type="file" accept={kind === "video" ? "video/mp4,video/webm" : "image/*"} className="ce-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        {kind !== "antes_despues" && (
+          <>
+            <label className="ce-label">…o pega un enlace directo (https://…)</label>
+            <input className="auth-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+          </>
+        )}
+        <div className="ce-actions">
+          <button className="button button-primary" disabled={busy} type="submit">
+            {busy ? "Subiendo…" : "Agregar al portafolio"} <span>↗</span>
+          </button>
+        </div>
+      </form>
+      <div className="admin-scroll">
+        <table className="admin-table">
+          <thead>
+            <tr><th>Título</th><th>Tipo</th><th>Visible</th><th></th></tr>
+          </thead>
+          <tbody>
+            {items.map((it) => (
+              <tr key={it.id}>
+                <td><a href={it.media_url} target="_blank" rel="noreferrer">{it.title}</a></td>
+                <td>{it.kind}</td>
+                <td>
+                  <input type="checkbox" checked={it.is_public} onChange={(e) => patch(it.id, { is_public: e.target.checked })} aria-label="Visible" />
+                </td>
+                <td><button type="button" className="admin-tab" onClick={() => remove(it.id)}>Quitar</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {items.length === 0 && <div className="panel-empty">Aún no hay trabajos. Mientras, la portada muestra las demos.</div>}
+      </div>
+    </div>
   );
 }
 
@@ -623,6 +745,8 @@ type KycRow = {
   payout_details: string | null;
   kyc_status: string;
   kyc_note: string | null;
+  stripe_account_id?: string | null;
+  stripe_ready?: boolean | null;
 };
 
 const KYC_LABEL: Record<string, string> = {
@@ -653,7 +777,7 @@ function KycReview({ k, plans, onDecide }: { k?: KycRow; plans: number; onDecide
           <div>Planes activos: <b>{plans}</b> {plans === 0 && "⚠"}</div>
           <div>Nombre legal: <b>{k?.legal_name ?? "—"}</b></div>
           <div>Nacimiento: {k?.birthdate ?? "—"} {age !== null && <b>({age} años{age < 18 ? " ⚠ MENOR" : ""})</b>} · {k?.country ?? "—"}</div>
-          <div>Cobro: {k?.payout_method ?? "—"} · {k?.payout_details ?? "—"}</div>
+          <div>Cobro: {k?.stripe_ready ? "Stripe ✓ (depósito automático)" : k?.stripe_account_id ? "Stripe (le faltan datos)" : `${k?.payout_method ?? "—"} · ${k?.payout_details ?? "—"}`}</div>
           <div>Contrato: {k?.agreement_accepted_at ? new Date(k.agreement_accepted_at).toLocaleDateString("es-MX") : "sin aceptar ⚠"}</div>
           {k?.kyc_note && <div>Nota: {k.kyc_note}</div>}
           <div style={{ marginTop: 6 }}>

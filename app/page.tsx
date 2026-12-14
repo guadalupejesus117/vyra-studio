@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import Showcase from "@/components/Showcase";
+import LazyScene from "@/components/LazyScene";
 
 export default function Home() {
   useEffect(() => {
@@ -106,7 +108,7 @@ export default function Home() {
           <a href="#platform">Platform</a>
           <a href="#studio">Studio</a>
           <a href="#management">Management</a>
-          <a href="#about">Nosotros</a>
+          <a href="#trabajo">Trabajo</a>
           <Link href="/servicios">Servicios</Link>
           <Link href="/creadoras">Para creadoras</Link>
           <span className="nav-mobile-only">
@@ -127,36 +129,29 @@ export default function Home() {
         <section className="hero section-wrap" id="inicio">
           <div className="hero-copy">
             <div className="eyebrow">
-              <span className="eyebrow-dot" /> DIGITAL BUSINESS, REIMAGINED
+              <span className="eyebrow-dot" /> AGENCIA PARA CREADORAS DE CONTENIDO
             </div>
             <h1>
-              Tu visión.
+              Tú creas.
               <br />
-              <span className="gradient-text">Nuestro universo.</span>
+              <span className="gradient-text">Nosotros te hacemos crecer.</span>
             </h1>
             <p className="hero-lead">
-              Construimos herramientas, contenido y experiencias digitales para que
-              tu marca avance con intención.
+              Edición de video, manejo de redes, estrategia de crecimiento y tu propia
+              página de suscripciones con cobro en cualquier país. Todo en un solo equipo.
             </p>
             <div className="hero-actions">
-              <Link className="button button-primary" href="/explorar">
-                Explorar VYRA <span>↗</span>
+              <Link className="button button-primary" href="/creadoras">
+                Quiero trabajar con VYRA <span>↗</span>
               </Link>
-              <a className="text-link" href="#studio">
-                Conoce lo que hacemos <span>↓</span>
+              <a className="text-link" href="#trabajo">
+                Ver nuestro trabajo <span>↓</span>
               </a>
             </div>
-            <div className="hero-proof">
-              <div className="proof-avatars">
-                <i>V</i>
-                <i>S</i>
-                <i>+</i>
-              </div>
-              <span>
-                Una nueva forma de trabajar
-                <br />
-                <b>en el mundo digital.</b>
-              </span>
+            <div className="hero-stats">
+              <div><b>3 en 1</b><small>EDICIÓN · REDES · VENTAS</small></div>
+              <div><b>+135</b><small>MONEDAS ACEPTADAS</small></div>
+              <div><b>1 panel</b><small>TODO EN UN LUGAR</small></div>
             </div>
           </div>
 
@@ -165,6 +160,7 @@ export default function Home() {
             aria-label="Demostración interactiva de la app VYRA en un teléfono 3D"
           >
             <div className="phone-aura" />
+            <LazyScene />
             <div className="orbit orbit-a" />
             <div className="orbit orbit-c" />
             <div className="phone3d-float">
@@ -461,6 +457,8 @@ export default function Home() {
           </div>
         </section>
 
+        <Showcase />
+
         <section className="statement section-wrap">
           <div className="statement-glow" />
           <div className="section-kicker">03 — BUILT AROUND YOU</div>
@@ -499,7 +497,7 @@ export default function Home() {
             <div>
               <span>01</span>
               <b>Edición de video y fotografía</b>
-              <small>Contenido visual con intención y acabado profesional.</small>
+              <small>Reels, TikToks y fotos con color, ritmo y subtítulos. Difuminado de rostros si lo necesitas.</small>
               <span className="service-arrow">↗</span>
             </div>
             <div>
@@ -510,8 +508,8 @@ export default function Home() {
             </div>
             <div>
               <span>03</span>
-              <b>Gestión de plataformas</b>
-              <small>Organización y operación de tus canales digitales.</small>
+              <b>Manejo de redes y crecimiento</b>
+              <small>Calendario, publicaciones, estrategia y reportes para que crezcas cada mes.</small>
               <span className="service-arrow">↗</span>
             </div>
             <div>

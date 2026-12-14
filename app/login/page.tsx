@@ -138,7 +138,7 @@ export default function Login() {
         {msg && <div className="auth-msg">{msg}</div>}
         {mode === "up" && (
           <p className="ce-hint" style={{ maxWidth: 420 }}>
-            Al registrarte confirmas que eres mayor de 18 años y aceptas los términos de
+            Al registrarte aceptas los términos de
             VYRA STUDIO.
           </p>
         )}

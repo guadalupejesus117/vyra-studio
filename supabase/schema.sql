@@ -708,3 +708,88 @@ drop trigger if exists refresh_subscriber_count on public.subscriptions;
 create trigger refresh_subscriber_count
   after insert or update or delete on public.subscriptions
   for each row execute function public.refresh_subscriber_count();
+
+-- ============================================================
+-- Fase 8: Stripe + Stripe Connect y estilo de la página de la creadora
+-- ============================================================
+alter table public.subscriptions add column if not exists provider_customer_id text;
+alter table public.payments add column if not exists payout_auto boolean not null default false;
+alter table public.creator_private_info add column if not exists stripe_account_id text;
+alter table public.creator_private_info add column if not exists stripe_ready boolean not null default false;
+
+-- La creadora no puede marcarse "lista en Stripe" ni cambiar su cuenta conectada:
+-- eso lo escribe solo el servidor tras consultar a Stripe.
+create or replace function public.protect_cpi_stripe()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_privileged() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.stripe_account_id := null; new.stripe_ready := false;
+  else
+    new.stripe_account_id := old.stripe_account_id; new.stripe_ready := old.stripe_ready;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_cpi_stripe on public.creator_private_info;
+create trigger protect_cpi_stripe
+  before insert or update on public.creator_private_info
+  for each row execute function public.protect_cpi_stripe();
+
+-- Estilo de la página pública (plantilla, color, fuente, fondo propio)
+alter table public.creators add column if not exists theme jsonb not null default '{}';
+grant select (theme) on public.creators to anon, authenticated;
+do $$ begin
+  alter table public.creators add constraint creators_theme_size
+    check (jsonb_typeof(theme) = 'object' and pg_column_size(theme) < 2000) not valid;
+exception when duplicate_object then null; end $$;
+
+-- Saldos: lo que Stripe Connect ya le depositó solo a la creadora cuenta como pagado
+create or replace function public.creator_balances(p_creator uuid default null)
+returns table (
+  creator_id uuid, display_name text, username text,
+  sales_count bigint, gross_usd numeric, commission_usd numeric,
+  net_usd numeric, paid_out_usd numeric, balance_usd numeric
+)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.display_name, c.username,
+    coalesce(p.cnt, 0), coalesce(p.gross, 0), coalesce(p.comm, 0), coalesce(p.net, 0),
+    coalesce(o.paid, 0) + coalesce(p.auto, 0),
+    coalesce(p.net, 0) - coalesce(o.paid, 0) - coalesce(p.auto, 0)
+  from public.creators c
+  left join (
+    select creator_id,
+      count(*) filter (where status = 'paid') cnt,
+      sum(case when status = 'paid' then amount_usd else 0 end) gross,
+      sum(case when status = 'paid' then commission_usd else 0 end) comm,
+      sum(case when status = 'paid' then creator_net_usd else 0 end) net,
+      sum(case when status = 'paid' and payout_auto then creator_net_usd else 0 end) auto
+    from public.payments group by creator_id
+  ) p on p.creator_id = c.id
+  left join (
+    select creator_id, sum(amount_usd) paid from public.payouts
+    where status = 'paid' group by creator_id
+  ) o on o.creator_id = c.id
+  where (p_creator is null or c.id = p_creator)
+    and (public.is_admin() or c.profile_id = auth.uid());
+$$;
+
+-- Portafolio de la agencia (lo que se muestra en "Nuestro trabajo"); solo admin lo edita
+create table if not exists public.portfolio_items (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 1 and 80),
+  kind text not null default 'imagen' check (kind in ('imagen', 'video', 'antes_despues')),
+  media_url text not null check (media_url ~ '^https?://'),
+  before_url text check (before_url is null or before_url ~ '^https?://'),
+  sort int not null default 0,
+  is_public boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.portfolio_items enable row level security;
+grant select on public.portfolio_items to anon, authenticated;
+grant insert, update, delete on public.portfolio_items to authenticated;
+drop policy if exists portfolio_public_read on public.portfolio_items;
+create policy portfolio_public_read on public.portfolio_items for select using (is_public or public.is_admin());
+drop policy if exists portfolio_admin_write on public.portfolio_items;
+create policy portfolio_admin_write on public.portfolio_items for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());

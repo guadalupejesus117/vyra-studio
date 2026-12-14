@@ -7,7 +7,7 @@ import SiteHeader from "@/components/SiteHeader";
 import CreatorStudio from "@/components/CreatorStudio";
 import ServiceRequests from "@/components/ServiceRequests";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
-import { fetchMyAccess } from "@/lib/access";
+import { authHeader, fetchMyAccess } from "@/lib/access";
 import CreatorEarnings from "@/components/CreatorEarnings";
 import { useSession } from "@/lib/useSession";
 
@@ -91,7 +91,12 @@ export default function Panel() {
   async function cancelRenew(s: SubRow) {
     if (!supabase) return;
     if (!confirm("¿Apagar la renovación automática? Conservas el acceso hasta la fecha de fin.")) return;
-    await supabase.rpc("cancel_auto_renew", { p_sub: s.id });
+    const res = await fetch("/api/subscriptions/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
+      body: JSON.stringify({ subscriptionId: s.id }),
+    });
+    if (!res.ok) alert(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "No se pudo cancelar.");
     if (s.provider === "ccbill") window.open("https://support.ccbill.com", "_blank");
     setReload((r) => r + 1);
   }

@@ -31,6 +31,6 @@ npm run dev
 ```
 Sin llaves funciona en modo demo (creadores de ejemplo, sin login).
 
-Cobros: flujo real por servidor (checkout → webhook → activación). Pasarela de prueba hoy; CCBill listo para conectar (ver DEPLOY.md, Etapa B).
+Cobros: flujo real por servidor (checkout → webhook → activación). Pasarela de prueba hoy; Stripe (Checkout + Connect + Adaptive Pricing) listo para conectar (DEPLOY.md, Etapa B). CCBill queda apagado para un posible modo +18.
 
 © 2026 VYRA STUDIO.

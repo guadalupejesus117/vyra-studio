@@ -45,6 +45,7 @@ async function insertPayment(p: {
   amount: number;
   kind: "initial" | "renewal";
   raw: unknown;
+  payoutAuto?: boolean;
 }) {
   const rate = await commissionFor(p.sub.creator_id);
   const commission = money(p.amount * rate);
@@ -60,6 +61,7 @@ async function insertPayment(p: {
     kind: p.kind,
     commission_usd: commission,
     creator_net_usd: money(p.amount - commission),
+    payout_auto: Boolean(p.payoutAuto),
     raw: p.raw as object,
   });
   // 23505 = ya existía (aviso repetido): no es error
@@ -177,6 +179,7 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
             canceled_at: null,
             provider,
             provider_subscription_id: ev.subscriptionRef,
+            provider_customer_id: ev.customerRef ?? null,
           },
           { onConflict: "user_id,creator_id" }
         )
@@ -185,7 +188,7 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
       if (error) throw error;
       const s = sub as { id: string; user_id: string; creator_id: string };
 
-      await insertPayment({ provider, ref: ev.transactionRef, sub: s, amount: ev.amountUsd || Number(session.amount_usd), kind: "initial", raw: ev.raw });
+      await insertPayment({ provider, ref: ev.transactionRef, sub: s, amount: ev.amountUsd || Number(session.amount_usd), kind: "initial", raw: ev.raw, payoutAuto: ev.payoutAuto });
       await db
         .from("checkout_sessions")
         .update({ status: "paid", provider_ref: ev.subscriptionRef, completed_at: new Date().toISOString() })
@@ -203,7 +206,16 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
       const base = Math.max(Date.now(), new Date(sub.ends_at).getTime());
       const ends = ev.nextRenewal ? new Date(ev.nextRenewal).toISOString() : new Date(base + days * DAY).toISOString();
       await db.from("subscriptions").update({ status: "active", ends_at: ends }).eq("id", sub.id);
-      await insertPayment({ provider, ref: ev.transactionRef, sub, amount: ev.amountUsd, kind: "renewal", raw: ev.raw });
+      // Si el alta se repartió por Stripe Connect, las renovaciones también
+      const { data: firstPay } = await db
+        .from("payments")
+        .select("payout_auto")
+        .eq("subscription_id", sub.id)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      const auto = ev.payoutAuto ?? Boolean((firstPay as { payout_auto: boolean } | null)?.payout_auto);
+      await insertPayment({ provider, ref: ev.transactionRef, sub, amount: ev.amountUsd, kind: "renewal", raw: ev.raw, payoutAuto: auto });
       await grantAccess(sub);
       return "renovada";
     }
@@ -225,6 +237,12 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
           .eq("id", sub.id);
       }
       return "renovación cancelada (el acceso sigue hasta la fecha de fin)";
+    }
+
+    case "resume": {
+      const sub = await subByRef(provider, ev.subscriptionRef);
+      if (sub) await db.from("subscriptions").update({ auto_renew: true, canceled_at: null }).eq("id", sub.id);
+      return "renovación reactivada";
     }
 
     case "expire": {
@@ -249,6 +267,34 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
         subId = (data as { subscription_id: string } | null)?.subscription_id ?? null;
       }
       if (!subId && ev.subscriptionRef) subId = (await subByRef(provider, ev.subscriptionRef))?.id ?? null;
+      if (!subId && ev.customerRef) {
+        // Stripe: ubicar por cliente y marcar su último pago
+        const { data: s } = await db
+          .from("subscriptions")
+          .select("id")
+          .eq("provider", provider)
+          .eq("provider_customer_id", ev.customerRef)
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        subId = (s as { id: string } | null)?.id ?? null;
+        if (subId) {
+          const { data: last } = await db
+            .from("payments")
+            .select("id")
+            .eq("subscription_id", subId)
+            .eq("status", "paid")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (last) {
+            await db
+              .from("payments")
+              .update({ status: ev.chargeback ? "chargeback" : "refunded", commission_usd: 0, creator_net_usd: 0 })
+              .eq("id", (last as { id: string }).id);
+          }
+        }
+      }
       if (subId) {
         await db.from("subscriptions")
           .update({ status: "canceled", auto_renew: false, ends_at: new Date().toISOString() })

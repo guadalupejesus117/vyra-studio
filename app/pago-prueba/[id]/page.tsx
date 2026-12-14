@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { authHeader } from "@/lib/access";
 
 // Página de pago de la PASARELA DE PRUEBA (hace el papel del formulario de
-// CCBill). No cobra tarjetas reales.
+// Stripe). No cobra tarjetas reales.
 type Session = {
   id: string;
   amount_usd: number;

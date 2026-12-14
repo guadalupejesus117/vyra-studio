@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SubscribeBox from "@/components/SubscribeBox";
+import ThemeFrame from "@/components/ThemeFrame";
 import { getCreator } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function CreatorPage({
   if (!c) notFound();
 
   return (
-    <>
+    <ThemeFrame theme={c.theme}>
       <SiteHeader />
       <main className="section-wrap inner-wrap">
         <Link href="/explorar" className="back-link">
@@ -60,6 +61,6 @@ export default async function CreatorPage({
 
         <SubscribeBox creatorId={c.id} username={c.username} plans={c.plans} />
       </main>
-    </>
+    </ThemeFrame>
   );
 }

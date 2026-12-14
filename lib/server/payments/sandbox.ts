@@ -25,8 +25,8 @@ export const TEST_CARDS: Record<string, "ok" | "declined"> = {
 export const sandbox: PaymentProvider = {
   id: "sandbox",
   label: "Pasarela de prueba",
-  checkoutUrl(session, origin) {
-    return `${origin}/pago-prueba/${session.id}`;
+  checkoutUrl(session, ctx) {
+    return `${ctx.origin}/pago-prueba/${session.id}`;
   },
   async parseWebhook(req, rawBody) {
     const got = req.headers.get("x-vyra-signature") ?? "";

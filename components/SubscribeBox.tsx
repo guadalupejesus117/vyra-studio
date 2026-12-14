@@ -28,6 +28,8 @@ function fmt(d: string) {
   return new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 }
 
+const ADULT = process.env.NEXT_PUBLIC_ADULT_MODE === "1";
+
 export default function SubscribeBox({ creatorId, username, plans }: Props) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
@@ -77,14 +79,14 @@ export default function SubscribeBox({ creatorId, username, plans }: Props) {
     if (!supabase) return;
     if (!userId) return router.push(`/login?next=/creador/${username}`);
     if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
-    if (!age) return setMsg("Confirma que eres mayor de 18 años para continuar.");
+    if (!age) return setMsg(ADULT ? "Confirma que eres mayor de 18 años y aceptas los Términos." : "Acepta los Términos para continuar.");
     setBusy(true);
     setMsg(null);
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeader()) },
-        body: JSON.stringify({ planId, ageConfirmed: true }),
+        body: JSON.stringify({ planId, termsAccepted: true }),
       });
       const j = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !j.url) throw new Error(j.error ?? "No se pudo iniciar el pago.");
@@ -130,9 +132,11 @@ export default function SubscribeBox({ creatorId, username, plans }: Props) {
       {!active && !checking && userId && (
         <label className="age-check">
           <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
-          Confirmo que soy mayor de 18 años y acepto los{" "}
-          <Link href="/legal/terminos" target="_blank">Términos</Link> y la{" "}
-          <Link href="/legal/reembolsos" target="_blank">Política de reembolsos</Link>.
+          <span>
+            {ADULT ? "Confirmo que soy mayor de 18 años y acepto los " : "Acepto los "}
+            <Link href="/legal/terminos" target="_blank">Términos</Link> y la{" "}
+            <Link href="/legal/reembolsos" target="_blank">Política de reembolsos</Link>.
+          </span>
         </label>
       )}
 

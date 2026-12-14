@@ -7,7 +7,7 @@ import AgeGate from "@/components/AgeGate";
 export const metadata: Metadata = {
   title: "VYRA STUDIO — Your Vision. Our Production.",
   description:
-    "VYRA STUDIO — plataforma de suscripciones para creadores: perfiles, pagos en tu moneda y acceso privado.",
+    "VYRA STUDIO — agencia para creadoras de contenido: edición de video, manejo de redes, crecimiento y suscripciones con cobro en cualquier moneda.",
   icons: { icon: "/vyra-mark.svg" },
 };
 
@@ -37,11 +37,11 @@ export default function RootLayout({
       <body>
         {children}
         <footer className="legal-bar">
-          <span>© 2026 VYRA STUDIO · +18</span>
+          <span>© 2026 VYRA STUDIO · Agencia para creadoras</span>
           <Link href="/legal/terminos">Términos</Link>
           <Link href="/legal/privacidad">Privacidad</Link>
           <Link href="/legal/reembolsos">Reembolsos</Link>
-          <Link href="/legal/contenido">Contenido y 2257</Link>
+          <Link href="/legal/contenido">Normas de la comunidad</Link>
           <Link href="/legal/creadoras">Acuerdo de creadoras</Link>
           <Link href="/creadoras">Vende con VYRA</Link>
         </footer>

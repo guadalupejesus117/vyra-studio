@@ -8,8 +8,9 @@ Hay dos etapas:
   **pasarela de prueba**: el flujo de cobro es el real (página de pago → aviso
   firmado del procesador → activación en el servidor → acceso → renovación →
   vencimiento → pago al creador), pero con tarjetas de prueba.
-- **Etapa B (cuando CCBill apruebe tu cuenta):** cambias 6 variables y empieza a
-  cobrar dinero real. No hay que tocar código.
+- **Etapa B — Stripe (1 día):** creas tu cuenta de Stripe, pegas 3 variables y
+  empieza a cobrar dinero real en la moneda de cada fan. No hay que tocar código.
+- **Etapa C (opcional, apagada):** CCBill, solo si algún día activas el modo +18.
 
 ---
 
@@ -65,7 +66,7 @@ le puede sacar automáticamente al vencer).
 ### A6. Prueba completa (10 min)
 - [ ] Cuenta 2: **Mi panel → Publicar mi perfil** → queda "en revisión".
 - [ ] Admin: **Creadores → Aprobar** → aparece en /explorar.
-- [ ] Cuenta 3: entra al creador → marca "soy mayor de 18" → **Suscribirse** →
+- [ ] Cuenta 3: entra al creador → marca "Acepto los Términos" → **Suscribirse** →
       tarjeta `4000 0000 0000 0002` (rechaza) y luego `4242 4242 4242 4242` (aprueba).
 - [ ] Ves "Pago aprobado" y el botón de Telegram. En Admin aparecen la venta y la comisión.
 - [ ] La creadora ve **Mis ganancias**. Admin → **Pagos a creadores → Registrar**.
@@ -73,7 +74,36 @@ le puede sacar automáticamente al vencer).
 
 ---
 
-## ETAPA B — Cobro real con CCBill
+## ETAPA B — Cobro real con Stripe
+
+Los pasos con capturas de dónde está cada botón están en **GUIA.md → sección 4**.
+Resumen técnico:
+
+| Variable en Vercel | Valor |
+|---|---|
+| `PAYMENT_PROVIDER` | `stripe` |
+| `STRIPE_SECRET_KEY` | `sk_test_…` (pruebas) o `sk_live_…` (real) |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` del webhook |
+
+- Webhook: `https://TU-DIRECCION/api/payments/webhook/stripe` con los eventos
+  `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`,
+  `customer.subscription.updated`, `customer.subscription.deleted`,
+  `charge.refunded`, `charge.dispute.created`.
+- Activar **Adaptive Pricing** (cobro en la moneda del fan) y **Connect → Express**.
+- Precios: se cobran en USD; Stripe muestra y cobra el equivalente local.
+- Comisión: con Connect se usa *destination charge* + `application_fee_percent`
+  (la comisión de cada creadora). Sin Connect, todo entra a tu cuenta y la parte
+  de la creadora queda como saldo para pagarle por PayPal/cripto.
+- Cancelar la renovación desde el panel del fan la cancela también en Stripe.
+
+Prueba con `sk_test_`: tarjeta `4242 4242 4242 4242`; rechazo `4000 0000 0000 0002`.
+
+---
+
+## ETAPA C — (Opcional, apagada) Cobro +18 con CCBill
+
+Solo si decides vender contenido adulto. Agrega también `NEXT_PUBLIC_ADULT_MODE=1`
+(vuelve a mostrar el aviso +18 y la sección 2257).
 
 Stripe y PayPal **no aceptan contenido +18**; congelan la cuenta. CCBill sí.
 

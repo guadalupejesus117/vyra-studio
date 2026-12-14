@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-// Aviso de mayoría de edad a la entrada del sitio (+18).
+// Aviso de mayoría de edad a la entrada del sitio. Solo aparece si NEXT_PUBLIC_ADULT_MODE=1.
 export default function AgeGate() {
   const [show, setShow] = useState(false);
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_ADULT_MODE !== "1") return; // solo en modo +18
     if (localStorage.getItem("vyra_age_ok") !== "1") setShow(true);
   }, []);
   if (!show) return null;

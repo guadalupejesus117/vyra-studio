@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { authHeader } from "@/lib/access";
+import ThemeFrame from "@/components/ThemeFrame";
+import { ACCENTS, FONTS, TEMPLATES, cleanTheme, resolveTheme, type ThemeConfig } from "@/lib/themes";
 
 // Alta guiada de creadora, en 5 pasos:
 // 1 Perfil · 2 Planes · 3 Identidad · 4 Cobro · 5 Contrato -> revisión de VYRA -> vende.
@@ -18,6 +21,7 @@ type Creator = {
   links: Record<string, string> | null;
   status: string;
   commission: number;
+  theme: ThemeConfig | null;
 };
 type Plan = {
   id: string;
@@ -40,9 +44,11 @@ type Private = {
   payout_details: string | null;
   kyc_status: string;
   kyc_note: string | null;
+  stripe_account_id?: string | null;
+  stripe_ready?: boolean | null;
 };
 
-type Step = "perfil" | "planes" | "identidad" | "cobro" | "contrato";
+type Step = "perfil" | "estilo" | "planes" | "identidad" | "cobro" | "contrato";
 
 const INTERVALS: { days: number; label: string }[] = [
   { days: 30, label: "Mensual (30 días)" },
@@ -81,7 +87,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
     if (!supabase) return;
     const { data: c } = await supabase
       .from("creators")
-      .select("id, username, display_name, category, bio, avatar_url, preview_urls, links, status, commission")
+      .select("id, username, display_name, category, bio, avatar_url, preview_urls, links, status, commission, theme")
       .eq("profile_id", userId)
       .maybeSingle();
     const cr = (c as Creator) ?? null;
@@ -99,6 +105,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
 
   useEffect(() => {
     load();
+    if (new URLSearchParams(window.location.search).has("connect")) setStep("cobro");
   }, [load]);
 
   if (loading) return <p className="hero-lead">Cargando…</p>;
@@ -107,12 +114,14 @@ export default function CreatorStudio({ userId }: { userId: string }) {
     perfil: !!creator,
     planes: plans.some((p) => p.is_active),
     identidad: !!priv && (priv.kyc_status === "submitted" || priv.kyc_status === "approved"),
-    cobro: !!priv?.payout_method && !!priv?.payout_details,
+    cobro: !!priv?.stripe_ready || (!!priv?.payout_method && priv.payout_method !== "stripe" && !!priv?.payout_details),
     contrato: !!priv?.agreement_accepted_at,
   };
   const allDone = Object.values(done).every(Boolean);
+  const doneAll: Record<Step, boolean> = { ...done, estilo: !!creator?.theme && Object.keys(creator.theme).length > 0 };
   const steps: { key: Step; label: string }[] = [
     { key: "perfil", label: "1. Tu página" },
+    { key: "estilo", label: "🎨 Estilo" },
     { key: "planes", label: "2. Planes y precios" },
     { key: "identidad", label: "3. Identidad" },
     { key: "cobro", label: "4. Cómo te pagamos" },
@@ -137,7 +146,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
             disabled={s.key !== "perfil" && !creator}
             onClick={() => setStep(s.key)}
           >
-            {done[s.key] ? "✓ " : ""}
+            {doneAll[s.key] ? "✓ " : ""}
             {s.label}
           </button>
         ))}
@@ -145,6 +154,9 @@ export default function CreatorStudio({ userId }: { userId: string }) {
 
       {step === "perfil" && (
         <ProfileStep userId={userId} creator={creator} onSaved={async () => { await load(); next("perfil"); }} />
+      )}
+      {step === "estilo" && creator && (
+        <StyleStep userId={userId} creator={creator} onSaved={async () => { await load(); next("estilo"); }} />
       )}
       {step === "planes" && creator && <PlansStep creatorId={creator.id} plans={plans} reload={load} onNext={() => next("planes")} />}
       {step === "identidad" && creator && (
@@ -547,8 +559,8 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
   return (
     <form className="creator-editor" onSubmit={save}>
       <p className="ce-intro">
-        Por ley, toda creadora de contenido para adultos debe verificar que es mayor de edad. Estos datos
-        son <b>privados</b>: solo los ve el equipo de VYRA y nunca aparecen en tu página.
+        Para firmar contrato y pagarte, VYRA necesita confirmar quién eres y que eres mayor de edad. Estos
+        datos son <b>privados</b>: solo los ve el equipo de VYRA y nunca aparecen en tu página.
       </p>
       {approved && <div className="auth-msg ce-ok">✓ Identidad verificada.</div>}
       {priv?.kyc_status === "rejected" && <div className="auth-msg">Rechazada: {priv.kyc_note ?? "revisa tus documentos"}.</div>}
@@ -580,11 +592,74 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
 
 // ---------- 4. Cobro ----------
 
+const CONNECT_COUNTRIES: [string, string][] = [
+  ["MX", "México"],
+  ["US", "Estados Unidos"],
+  ["ES", "España"],
+  ["CA", "Canadá"],
+  ["GB", "Reino Unido"],
+  ["FR", "Francia"],
+  ["DE", "Alemania"],
+  ["IT", "Italia"],
+  ["PT", "Portugal"],
+  ["BR", "Brasil"],
+];
+
 function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Private | null; onSaved: () => void }) {
-  const [method, setMethod] = useState(priv?.payout_method ?? "transferencia");
-  const [details, setDetails] = useState(priv?.payout_details ?? "");
+  const [method, setMethod] = useState(priv?.payout_method && priv.payout_method !== "stripe" ? priv.payout_method : "paypal");
+  const [details, setDetails] = useState(priv?.payout_method !== "stripe" ? priv?.payout_details ?? "" : "");
+  const [country, setCountry] = useState("MX");
+  const [stripeState, setStripeState] = useState<{ enabled: boolean; connected: boolean; ready: boolean; pending?: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const savedRef = useRef(false);
+
+  useEffect(() => {
+    let on = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/connect/status", { method: "POST", headers: await authHeader() });
+        const j = await res.json();
+        if (!on) return;
+        setStripeState(res.ok ? j : { enabled: false, connected: false, ready: false });
+        if (j.ready && !savedRef.current && !priv?.stripe_ready) {
+          savedRef.current = true;
+          onSaved();
+        }
+      } catch {
+        if (on) setStripeState({ enabled: false, connected: false, ready: false });
+      }
+    })();
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function connect() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/connect/onboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeader()) },
+        body: JSON.stringify({ country }),
+      });
+      const j = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !j.url) throw new Error(j.error ?? "No se pudo abrir Stripe.");
+      window.location.href = j.url;
+    } catch (err) {
+      setMsg({ ok: false, text: errText(err, "No se pudo abrir Stripe.") });
+      setBusy(false);
+    }
+  }
+
+  async function openDashboard() {
+    const res = await fetch("/api/connect/dashboard", { method: "POST", headers: await authHeader() });
+    const j = (await res.json()) as { url?: string; error?: string };
+    if (j.url) window.open(j.url, "_blank", "noopener");
+    else setMsg({ ok: false, text: j.error ?? "No se pudo abrir tu panel de Stripe." });
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -600,34 +675,206 @@ function PayoutStep({ creatorId, priv, onSaved }: { creatorId: string; priv: Pri
     onSaved();
   }
 
+  const st = stripeState;
   return (
-    <form className="creator-editor" onSubmit={save}>
+    <div className="creator-editor">
       <p className="ce-intro">
-        Cada venta se acumula en tu saldo (precio menos la comisión de VYRA). VYRA te paga tu saldo
-        periódicamente a la cuenta que pongas aquí. Puedes ver tus ganancias en este mismo panel.
+        Tus fans pagan con tarjeta desde cualquier país, en su moneda. De cada cobro VYRA se queda su
+        comisión y el resto es tuyo. Elige cómo quieres recibirlo:
       </p>
-      <label className="ce-label">Método</label>
-      <select className="auth-input" value={method} onChange={(e) => setMethod(e.target.value)}>
-        <option value="transferencia">Transferencia bancaria (CLABE / IBAN / cuenta)</option>
-        <option value="paxum">Paxum</option>
-        <option value="cripto">Cripto (USDT)</option>
-        <option value="otro">Otro</option>
-      </select>
-      <label className="ce-label">Datos para depositarte</label>
-      <textarea
-        className="auth-input ce-textarea"
-        rows={3}
-        placeholder="Banco, titular y CLABE · o correo de Paxum · o dirección USDT (red TRC20)"
-        value={details}
-        onChange={(e) => setDetails(e.target.value)}
-      />
+
+      <div className="payout-option">
+        <div className="payout-head">
+          <b>⚡ Depósito automático con Stripe</b> <span className="tag-reco">Recomendado</span>
+        </div>
+        <p className="ce-help">
+          Conectas tu cuenta una sola vez (Stripe te pide tus datos y tu cuenta bancaria) y cada venta te
+          llega sola, sin esperar a que VYRA te pague.
+        </p>
+        {!st ? (
+          <p className="ce-help">Revisando…</p>
+        ) : !st.enabled ? (
+          <p className="ce-help">Aún no está activado en VYRA. Mientras, usa la opción de abajo.</p>
+        ) : st.ready ? (
+          <>
+            <div className="auth-msg ce-ok">✓ Cuenta de Stripe conectada. Tus ventas se depositan solas.</div>
+            <button type="button" className="button button-light" onClick={openDashboard}>
+              Ver mis depósitos ↗
+            </button>
+          </>
+        ) : (
+          <>
+            {st.connected && (
+              <div className="auth-msg">A Stripe le faltan datos tuyos para activar tus depósitos. Continúa donde te quedaste.</div>
+            )}
+            <div className="pay-row">
+              {!st.connected && (
+                <select className="auth-input" value={country} onChange={(e) => setCountry(e.target.value)} aria-label="País">
+                  {CONNECT_COUNTRIES.map(([c, n]) => (
+                    <option key={c} value={c}>{n}</option>
+                  ))}
+                </select>
+              )}
+              <button type="button" className="button button-primary" disabled={busy} onClick={connect}>
+                {busy ? "Abriendo Stripe…" : st.connected ? "Continuar en Stripe" : "Conectar con Stripe"} <span>↗</span>
+              </button>
+            </div>
+            <p className="ce-help">¿Tu país no está en la lista? Usa PayPal o cripto abajo y VYRA te paga tu saldo.</p>
+          </>
+        )}
+      </div>
+
+      <form className="payout-option" onSubmit={save}>
+        <div className="payout-head">
+          <b>Otra forma de cobro</b> <span className="ce-help">(VYRA te paga tu saldo cada semana)</span>
+        </div>
+        <label className="ce-label">Método</label>
+        <select className="auth-input" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <option value="paypal">PayPal</option>
+          <option value="transferencia">Transferencia bancaria (CLABE / IBAN / cuenta)</option>
+          <option value="cripto">Cripto (USDT)</option>
+          <option value="otro">Otro</option>
+        </select>
+        <label className="ce-label">Datos para depositarte</label>
+        <textarea
+          className="auth-input ce-textarea"
+          rows={3}
+          placeholder="Correo de PayPal · o banco, titular y CLABE · o dirección USDT (red TRC20)"
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+        />
+        <div className="ce-actions">
+          <button className="button button-primary" disabled={busy} type="submit">
+            {busy ? "Guardando…" : "Guardar y seguir"} <span>↗</span>
+          </button>
+        </div>
+      </form>
+      <Msg m={msg} />
+    </div>
+  );
+}
+
+// ---------- Estilo de la página ----------
+
+function StyleStep({ userId, creator, onSaved }: { userId: string; creator: Creator; onSaved: () => void }) {
+  const init = resolveTheme(creator.theme);
+  const [template, setTemplate] = useState(init.tpl.key);
+  const [accent, setAccent] = useState(init.accent);
+  const [font, setFont] = useState(init.font.key);
+  const [bgUrl, setBgUrl] = useState<string | null>(creator.theme?.bg_url ?? null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const theme: ThemeConfig = { template, accent, font, bg_url: bgUrl };
+
+  function pickTemplate(k: string) {
+    setTemplate(k);
+    const t = TEMPLATES.find((x) => x.key === k);
+    if (t) setAccent(t.accent);
+  }
+
+  async function uploadBg(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) return setMsg({ ok: false, text: "La imagen debe pesar menos de 3 MB." });
+    setBusy(true);
+    try {
+      const url = await uploadPublic(userId, file, "fondo");
+      setBgUrl(url);
+      setTemplate("personalizado");
+    } catch (err) {
+      setMsg({ ok: false, text: errText(err, "No se pudo subir la imagen.") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.from("creators").update({ theme: cleanTheme(theme) }).eq("id", creator.id);
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: errText(error, "No se pudo guardar.") });
+    setMsg({ ok: true, text: "¡Listo! Tu página ya se ve así." });
+    onSaved();
+  }
+
+  return (
+    <div className="creator-editor style-step">
+      <p className="ce-intro">Elige cómo se ve tu página. Lo que cambies se ve al instante en la vista previa.</p>
+
+      <label className="ce-label">Plantilla</label>
+      <div className="tpl-grid">
+        {TEMPLATES.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            className={`tpl-chip${template === t.key ? " on" : ""}`}
+            style={{ background: t.bg, color: t.light ? "#2a1638" : "#fff" }}
+            onClick={() => pickTemplate(t.key)}
+            aria-pressed={template === t.key}
+          >
+            <span>{t.emoji}</span> {t.name}
+          </button>
+        ))}
+      </div>
+
+      {template === "personalizado" && (
+        <>
+          <label className="ce-label">Tu foto de fondo (usa solo imágenes tuyas o con permiso)</label>
+          <input type="file" accept="image/*" className="ce-file" onChange={(e) => uploadBg(e.target.files?.[0])} />
+        </>
+      )}
+
+      <label className="ce-label">Color</label>
+      <div className="swatches">
+        {ACCENTS.map((a) => (
+          <button key={a} type="button" className={`swatch${accent === a ? " on" : ""}`} style={{ background: a }} onClick={() => setAccent(a)} aria-label={`Color ${a}`} />
+        ))}
+        <label className="swatch swatch-custom" title="Otro color">
+          <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Elegir otro color" />
+        </label>
+      </div>
+
+      <label className="ce-label">Letra del nombre</label>
+      <div className="font-row">
+        {FONTS.map((f) => (
+          <button key={f.key} type="button" className={`font-chip${font === f.key ? " on" : ""}`} style={{ fontFamily: f.css }} onClick={() => setFont(f.key)}>
+            {f.name}
+          </button>
+        ))}
+      </div>
+
+      <label className="ce-label">Vista previa</label>
+      <div className="style-preview">
+        <ThemeFrame theme={theme}>
+          <div className="profile-hero sp-hero">
+            <div className="profile-av">
+              {creator.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={creator.avatar_url} alt="" />
+              ) : (
+                creator.display_name.charAt(0)
+              )}
+            </div>
+            <div>
+              <h2 className="profile-name">{creator.display_name}</h2>
+              <div className="profile-cat">{creator.category || "Creadora"}</div>
+            </div>
+          </div>
+          <div className="plan-card sp-plan">
+            <div className="plan-name">Suscripción mensual</div>
+            <span className="button button-primary">Suscribirse</span>
+          </div>
+        </ThemeFrame>
+      </div>
+
       <div className="ce-actions">
-        <button className="button button-primary" disabled={busy} type="submit">
-          {busy ? "Guardando…" : "Guardar y seguir"} <span>↗</span>
+        <button className="button button-primary" disabled={busy} type="button" onClick={save}>
+          {busy ? "Guardando…" : "Guardar estilo"} <span>↗</span>
         </button>
+        <a className="button button-light" href={`/creador/${creator.username}`} target="_blank" rel="noreferrer">Ver mi página ↗</a>
       </div>
       <Msg m={msg} />
-    </form>
+    </div>
   );
 }
 
@@ -660,9 +907,9 @@ function AgreementStep({ creatorId, priv, commission, onSaved }: { creatorId: st
         </p>
         <ul>
           <li>Tú fijas tus precios. Por cada cobro, VYRA se queda con el <b>{pct}%</b> y tú con el <b>{100 - pct}%</b>.</li>
-          <li>VYRA cobra a tus suscriptores, entrega el acceso a tu canal y te paga tu saldo.</li>
-          <li>Eres mayor de edad, el contenido es tuyo y toda persona que aparezca dio su consentimiento y es mayor de edad.</li>
-          <li>Nada de contenido prohibido (ver Política de contenido). Reembolsos y contracargos se descuentan del saldo.</li>
+          <li>VYRA cobra a tus suscriptores, entrega el acceso a tu canal y te deposita lo tuyo (automático con Stripe, o semanal por PayPal/cripto).</li>
+          <li>Eres mayor de edad, el contenido es tuyo (o tienes permiso para usarlo) y toda persona que aparezca dio su consentimiento.</li>
+          <li>Nada de contenido prohibido (ver las Normas de la comunidad). Reembolsos y contracargos se descuentan del saldo.</li>
           <li>Puedes irte cuando quieras; se te paga el saldo pendiente.</li>
         </ul>
       </div>
@@ -672,7 +919,7 @@ function AgreementStep({ creatorId, priv, commission, onSaved }: { creatorId: st
         <>
           <label className="age-check">
             <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-            Leí y acepto el Acuerdo de creadoras, los Términos y la Política de contenido.
+            Leí y acepto el Acuerdo de creadoras, los Términos y la Normas de la comunidad.
           </label>
           <div className="ce-actions">
             <button className="button button-primary" disabled={!ok || busy} type="button" onClick={accept}>
