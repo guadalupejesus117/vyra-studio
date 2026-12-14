@@ -566,7 +566,6 @@ export default function Home() {
             VYRA <b>STUDIO</b>
           </span>
         </a>
-        <span>© 2026 VYRA STUDIO. TODOS LOS DERECHOS RESERVADOS.</span>
         <a href="#inicio">VOLVER ARRIBA <Icon name="up" size={12} /></a>
       </footer>
     </>

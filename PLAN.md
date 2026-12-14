@@ -192,7 +192,7 @@ Estos marcan el **calendario real**, no la programación.
 
 | Fase | Entregable | Tiempo de código (conmigo) |
 |---|---|---|
-| **0. Portada+** (en curso) | Mejoras visuales: teléfono 3D, demo del producto | 2–4 días |
+| **0. Portada+** ✅ hecho | Mejoras visuales: teléfono 3D, demo del producto | 2–4 días |
 | **1. Base técnica** | Proyecto Next.js + Tailwind + Supabase; migrar la portada | 3–5 días |
 | **2. Cuentas y perfiles** | Registro/login, perfil de creador, explorar creadores | 1–2 semanas |
 | **3. Suscripciones (lógica)** | Planes, estado, caducidad 30 días, panel "Mi cuenta" | 1–2 semanas |
@@ -208,7 +208,7 @@ de pagos, edad y legal — no la programación, que avanza en semanas.
 
 ---
 
-## 10. Mejora visual en curso (Fase 0)
+## 10. Mejora visual (Fase 0) — ✅ terminada
 
 - **Teléfono 3D giratorio** en la portada (hero), potente y responsive
   (celular / tablet / escritorio).
@@ -241,7 +241,8 @@ de pagos, edad y legal — no la programación, que avanza en semanas.
 ## 13. Próximos pasos inmediatos
 
 1. ✅ Definir stack y plan (este documento).
-2. ⏳ Fase 0: teléfono 3D + demo en la portada.
+2. ✅ Fase 0: teléfono 3D + demo en la portada (y Fases 1–9 de la app, fusionadas en main el 14-dic-2026).
+   Lo pendiente ahora es de cuentas del dueño: ver GUIA.md sección 0.
 3. ⏭ Decidir y abrir cuenta del **procesador de pagos +18** (lo más lento, empezar ya).
 4. ⏭ Fase 1: crear el proyecto Next.js + Supabase y migrar la portada.
 
