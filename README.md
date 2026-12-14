@@ -4,6 +4,7 @@ Plataforma/agencia para creadores: catálogo público, perfiles con suscripción
 mensual, panel del creador (perfil + solicitudes de Studio/Management) y panel
 de administración. Next.js 15 + Tailwind + Supabase (RLS).
 
+- **Empieza aquí (dueño, sin tecnicismos):** [GUIA.md](GUIA.md)
 - **Ponerla en línea:** [DEPLOY.md](DEPLOY.md)
 - **Base de datos:** `supabase/schema.sql` (pegar entero en el SQL Editor)
 - **Plan completo:** [PLAN.md](PLAN.md)

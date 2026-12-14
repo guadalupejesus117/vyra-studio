@@ -92,6 +92,8 @@ export default function AdminPage() {
   const [subs, setSubs] = useState<SubRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [balances, setBalances] = useState<BalanceRow[]>([]);
+  const [kyc, setKyc] = useState<Record<string, KycRow>>({});
+  const [planCount, setPlanCount] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -128,6 +130,16 @@ export default function AdminPage() {
     setSubs((su.data as unknown as SubRow[]) ?? []);
     setPayments((pa.data as unknown as PaymentRow[]) ?? []);
     setBalances((ba.data as BalanceRow[]) ?? []);
+    const [{ data: k }, { data: pl }] = await Promise.all([
+      sb.from("creator_private_info").select("*"),
+      sb.from("plans").select("creator_id, is_active"),
+    ]);
+    setKyc(Object.fromEntries(((k as KycRow[]) ?? []).map((r) => [r.creator_id, r])));
+    const counts: Record<string, number> = {};
+    for (const r of (pl as { creator_id: string; is_active: boolean }[]) ?? []) {
+      if (r.is_active) counts[r.creator_id] = (counts[r.creator_id] ?? 0) + 1;
+    }
+    setPlanCount(counts);
     setLoaded(true);
   }, []);
 
@@ -261,7 +273,25 @@ export default function AdminPage() {
                         {!c.profile_id && " · ejemplo"}
                       </div>
                     </td>
-                    <td>{CREATOR_STATUS[c.status] ?? c.status}</td>
+                    <td>
+                      {CREATOR_STATUS[c.status] ?? c.status}
+                      {c.profile_id && (
+                        <KycReview
+                          k={kyc[c.id]}
+                          plans={planCount[c.id] ?? 0}
+                          onDecide={(approve, note) =>
+                            run(approve ? "Identidad aprobada" : "Verificación rechazada", async () => {
+                              const r1 = await sb
+                                .from("creator_private_info")
+                                .update({ kyc_status: approve ? "approved" : "rejected", kyc_note: note || null })
+                                .eq("creator_id", c.id);
+                              if (r1.error || !approve) return r1;
+                              return sb.from("creators").update({ is_verified: true }).eq("id", c.id);
+                            })
+                          }
+                        />
+                      )}
+                    </td>
                     <td>{c.is_verified ? "✓" : "—"}</td>
                     <td>
                       <CommissionInput
@@ -277,6 +307,14 @@ export default function AdminPage() {
                           className="mini-btn"
                           onClick={() =>
                             run("Aprobar", async () => {
+                              const k = kyc[c.id];
+                              if (
+                                c.profile_id &&
+                                (!k || k.kyc_status === "none" || !k.agreement_accepted_at || !(planCount[c.id] > 0)) &&
+                                !confirm("Esta creadora aún no completó identidad, contrato o planes. ¿Publicarla de todos modos?")
+                              ) {
+                                return { error: { message: "cancelado" } };
+                              }
                               const r1 = await sb.from("creators").update({ status: "active" }).eq("id", c.id);
                               if (r1.error || !c.profile_id) return r1;
                               return sb
@@ -570,6 +608,68 @@ function TelegramConnect({ onDone }: { onDone: (m: { ok: boolean; text: string }
         {busy ? "Conectando…" : "Conectar bot de Telegram"} <span>↗</span>
       </button>
     </>
+  );
+}
+
+type KycRow = {
+  creator_id: string;
+  legal_name: string | null;
+  birthdate: string | null;
+  country: string | null;
+  id_doc_path: string | null;
+  selfie_path: string | null;
+  agreement_accepted_at: string | null;
+  payout_method: string | null;
+  payout_details: string | null;
+  kyc_status: string;
+  kyc_note: string | null;
+};
+
+const KYC_LABEL: Record<string, string> = {
+  none: "Sin enviar",
+  submitted: "Por revisar",
+  approved: "Aprobada",
+  rejected: "Rechazada",
+};
+
+function KycReview({ k, plans, onDecide }: { k?: KycRow; plans: number; onDecide: (approve: boolean, note: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const status = k?.kyc_status ?? "none";
+  async function view(path: string | null) {
+    if (!path || !supabase) return;
+    const { data, error } = await supabase.storage.from("kyc").createSignedUrl(path, 120);
+    if (error || !data) return alert(error?.message ?? "No se pudo abrir");
+    window.open(data.signedUrl, "_blank");
+  }
+  const age = k?.birthdate ? Math.floor((Date.now() - new Date(k.birthdate).getTime()) / (365.25 * 86400000)) : null;
+  return (
+    <div>
+      <button className="mini-btn" onClick={() => setOpen((o) => !o)}>
+        Identidad: {KYC_LABEL[status]} {open ? "▲" : "▼"}
+      </button>
+      {open && (
+        <div className="kyc-box">
+          <div>Planes activos: <b>{plans}</b> {plans === 0 && "⚠"}</div>
+          <div>Nombre legal: <b>{k?.legal_name ?? "—"}</b></div>
+          <div>Nacimiento: {k?.birthdate ?? "—"} {age !== null && <b>({age} años{age < 18 ? " ⚠ MENOR" : ""})</b>} · {k?.country ?? "—"}</div>
+          <div>Cobro: {k?.payout_method ?? "—"} · {k?.payout_details ?? "—"}</div>
+          <div>Contrato: {k?.agreement_accepted_at ? new Date(k.agreement_accepted_at).toLocaleDateString("es-MX") : "sin aceptar ⚠"}</div>
+          {k?.kyc_note && <div>Nota: {k.kyc_note}</div>}
+          <div style={{ marginTop: 6 }}>
+            <button className="mini-btn" disabled={!k?.id_doc_path} onClick={() => view(k?.id_doc_path ?? null)}>Ver identificación</button>
+            <button className="mini-btn" disabled={!k?.selfie_path} onClick={() => view(k?.selfie_path ?? null)}>Ver selfie</button>
+          </div>
+          {status !== "none" && (
+            <div style={{ marginTop: 6 }}>
+              <input className="auth-input" placeholder="Nota (si rechazas, el motivo)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <button className="mini-btn" onClick={() => onDecide(true, note)}>Aprobar identidad</button>
+              <button className="mini-btn danger" onClick={() => onDecide(false, note)}>Rechazar</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

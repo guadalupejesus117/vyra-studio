@@ -14,7 +14,6 @@ export default async function CreatorPage({
   const { username } = await params;
   const c = await getCreator(username);
   if (!c) notFound();
-  const plan = c.plans[0];
 
   return (
     <>
@@ -40,17 +39,26 @@ export default async function CreatorPage({
               {c.category} · {c.subscribers.toLocaleString()} suscriptores
             </div>
             <p className="profile-bio">{c.bio}</p>
+            {Object.keys(c.links).length > 0 && (
+              <div className="social-links">
+                {c.links.instagram && <a href={`https://instagram.com/${c.links.instagram.replace(/^@/, "")}`} target="_blank" rel="noreferrer">Instagram</a>}
+                {c.links.tiktok && <a href={`https://tiktok.com/@${c.links.tiktok.replace(/^@/, "")}`} target="_blank" rel="noreferrer">TikTok</a>}
+                {c.links.x && <a href={`https://x.com/${c.links.x.replace(/^@/, "")}`} target="_blank" rel="noreferrer">X</a>}
+              </div>
+            )}
           </div>
         </div>
 
-        <SubscribeBox
-          creatorId={c.id}
-          username={c.username}
-          planId={plan?.id ?? null}
-          planName={plan?.name ?? "Suscripción mensual"}
-          priceUsd={plan?.priceUsd ?? 5}
-          intervalDays={plan?.intervalDays ?? 30}
-        />
+        {c.previewUrls.length > 0 && (
+          <div className="gallery">
+            {c.previewUrls.map((u, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={u} src={u} alt={`${c.displayName} muestra ${i + 1}`} />
+            ))}
+          </div>
+        )}
+
+        <SubscribeBox creatorId={c.id} username={c.username} plans={c.plans} />
       </main>
     </>
   );

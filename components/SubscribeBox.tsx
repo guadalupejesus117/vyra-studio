@@ -7,16 +7,18 @@ import { supabase } from "@/lib/supabaseClient";
 import { authHeader, fetchMyAccess } from "@/lib/access";
 import LocalPrice from "./LocalPrice";
 
+type PlanOpt = { id: string; name: string; description: string | null; priceUsd: number; intervalDays: number };
 type Props = {
   creatorId: string;
   username: string;
-  planId: string | null;
-  planName: string;
-  priceUsd: number;
-  intervalDays: number;
+  plans: PlanOpt[];
 };
 
-type Sub = { id: string; status: string; ends_at: string; auto_renew: boolean };
+function periodLabel(d: number) {
+  return d === 30 ? "/mes" : d === 90 ? "/3 meses" : d === 180 ? "/6 meses" : d === 365 ? "/año" : `/${d} días`;
+}
+
+type Sub = { id: string; status: string; ends_at: string; auto_renew: boolean; plan_id: string };
 
 function isActive(s: Sub | null): s is Sub {
   return !!s && s.status === "active" && new Date(s.ends_at).getTime() > Date.now();
@@ -26,7 +28,7 @@ function fmt(d: string) {
   return new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function SubscribeBox({ creatorId, username, planId, planName, priceUsd, intervalDays }: Props) {
+export default function SubscribeBox({ creatorId, username, plans }: Props) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function SubscribeBox({ creatorId, username, planId, planName, pr
       if (uid) {
         const { data: s } = await supabase
           .from("subscriptions")
-          .select("id, status, ends_at, auto_renew")
+          .select("id, status, ends_at, auto_renew, plan_id")
           .eq("user_id", uid)
           .eq("creator_id", creatorId)
           .maybeSingle();
@@ -71,7 +73,7 @@ export default function SubscribeBox({ creatorId, username, planId, planName, pr
     };
   }, [active, creatorId]);
 
-  async function subscribe() {
+  async function subscribe(planId: string | null) {
     if (!supabase) return;
     if (!userId) return router.push(`/login?next=/creador/${username}`);
     if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
@@ -95,27 +97,34 @@ export default function SubscribeBox({ creatorId, username, planId, planName, pr
 
   return (
     <>
-      <div className="plan-card">
-        <div>
-          <div className="plan-name">{planName}</div>
-          <div className="plan-sub">Acceso privado · se renueva cada {intervalDays} días</div>
-          <LocalPrice usd={priceUsd} />
-        </div>
-        <div className="plan-right">
-          <div className="plan-price">
-            ${priceUsd}
-            <small> USD/mes</small>
+      {plans.length === 0 && <div className="panel-empty">Este creador aún no tiene planes.</div>}
+      <div className="plans-grid">
+        {plans.map((p) => (
+          <div className="plan-card" key={p.id}>
+            <div>
+              <div className="plan-name">{p.name}</div>
+              <div className="plan-sub">
+                {p.description || "Acceso privado"} · se renueva cada {p.intervalDays} días
+              </div>
+              <LocalPrice usd={p.priceUsd} />
+            </div>
+            <div className="plan-right">
+              <div className="plan-price">
+                ${p.priceUsd}
+                <small> USD{periodLabel(p.intervalDays)}</small>
+              </div>
+              {checking ? (
+                <span className="button button-light">…</span>
+              ) : active ? (
+                sub?.plan_id === p.id ? <span className="sub-pill">✓ Tu plan</span> : null
+              ) : (
+                <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy}>
+                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <span>↗</span>
+                </button>
+              )}
+            </div>
           </div>
-          {checking ? (
-            <span className="button button-light">…</span>
-          ) : active ? (
-            <span className="sub-pill">✓ Suscrito</span>
-          ) : (
-            <button className="button button-primary" onClick={subscribe} disabled={busy}>
-              {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <span>↗</span>
-            </button>
-          )}
-        </div>
+        ))}
       </div>
 
       {!active && !checking && userId && (

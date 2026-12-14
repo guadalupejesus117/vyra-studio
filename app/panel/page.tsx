@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
-import CreatorEditor from "@/components/CreatorEditor";
+import CreatorStudio from "@/components/CreatorStudio";
 import ServiceRequests from "@/components/ServiceRequests";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
 import { fetchMyAccess } from "@/lib/access";
@@ -40,6 +40,23 @@ export default function Panel() {
   const [subs, setSubs] = useState<SubRow[]>([]);
   const [channels, setChannels] = useState<Record<string, { link: string; personal: boolean } | null>>({});
   const [reload, setReload] = useState(0);
+  const [isCreator, setIsCreator] = useState<boolean | null>(null);
+  const [showStudio, setShowStudio] = useState(false);
+
+  useEffect(() => {
+    if (!session.ready || !session.userId || !supabase) return;
+    const wants =
+      session.wantsCreator || new URLSearchParams(window.location.search).get("creadora") === "1";
+    supabase
+      .from("creators")
+      .select("id")
+      .eq("profile_id", session.userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        setIsCreator(Boolean(data) || session.role === "creator");
+        if (data || wants || session.role === "creator") setShowStudio(true);
+      });
+  }, [session.ready, session.userId, session.role, session.wantsCreator]);
   const [loadingSubs, setLoadingSubs] = useState(true);
 
   useEffect(() => {
@@ -123,6 +140,33 @@ export default function Panel() {
               </div>
             )}
 
+            {showStudio ? (
+              <>
+                <h3 className="panel-section-title">Mi espacio de creadora</h3>
+                <CreatorStudio userId={session.userId} />
+                <CreatorEarnings userId={session.userId} />
+                <h3 className="panel-section-title">Servicios de Studio y Management</h3>
+                <p className="ce-intro">
+                  Pide edición, producción o gestión de tu perfil. Verás aquí la respuesta y la
+                  cotización.{" "}
+                  <Link className="under-link" href="/servicios">
+                    Ver catálogo de servicios ↗
+                  </Link>
+                </p>
+                <ServiceRequests userId={session.userId} />
+              </>
+            ) : (
+              isCreator === false && (
+                <div className="panel-empty" style={{ margin: "26px 0" }}>
+                  <b>¿Eres creadora de contenido?</b> Vende suscripciones a tu contenido exclusivo con
+                  VYRA.{" "}
+                  <button className="link-btn" onClick={() => setShowStudio(true)}>
+                    Empezar a vender ↗
+                  </button>
+                </div>
+              )
+            )}
+
             <h3 className="panel-section-title">Mis suscripciones</h3>
 
             {loadingSubs && <p className="hero-lead">Cargando…</p>}
@@ -184,25 +228,6 @@ export default function Panel() {
                 })}
               </div>
             )}
-
-            <h3 className="panel-section-title">Mi perfil de creador</h3>
-            <p className="ce-intro">
-              Crea tu página pública, pon tu precio y tu canal de Telegram. VYRA revisa
-              y aprueba tu perfil antes de que aparezca en el catálogo.
-            </p>
-            <CreatorEditor />
-
-            <CreatorEarnings userId={session.userId} />
-
-            <h3 className="panel-section-title">Servicios de Studio y Management</h3>
-            <p className="ce-intro">
-              Pide edición, producción o gestión de tu perfil. Verás aquí la respuesta y
-              la cotización.{" "}
-              <Link className="under-link" href="/servicios">
-                Ver catálogo de servicios ↗
-              </Link>
-            </p>
-            <ServiceRequests userId={session.userId} />
 
             <button className="button button-light signout-btn" onClick={signOut}>
               Cerrar sesión

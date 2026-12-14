@@ -32,7 +32,7 @@ export default function SiteHeader() {
       >
         <Link href="/explorar">Explorar</Link>
         <Link href="/servicios">Servicios</Link>
-        <Link href="/#about">Nosotros</Link>
+        <Link href="/creadoras">Para creadoras</Link>
         <span className="nav-mobile-only">{authLinks}</span>
       </nav>
       <div className="header-actions">

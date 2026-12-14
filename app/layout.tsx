@@ -42,6 +42,8 @@ export default function RootLayout({
           <Link href="/legal/privacidad">Privacidad</Link>
           <Link href="/legal/reembolsos">Reembolsos</Link>
           <Link href="/legal/contenido">Contenido y 2257</Link>
+          <Link href="/legal/creadoras">Acuerdo de creadoras</Link>
+          <Link href="/creadoras">Vende con VYRA</Link>
         </footer>
         <AgeGate />
       </body>

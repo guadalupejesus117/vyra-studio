@@ -597,3 +597,114 @@ returns void language sql security definer set search_path = public as $$
    where id = p_sub and user_id = auth.uid();
 $$;
 grant execute on function public.cancel_auto_renew(uuid) to authenticated;
+
+-- ============================================================
+-- Fase 7: alta de creadoras (identidad, contrato, cobro), varios
+-- planes, fotos de muestra y redes
+-- ============================================================
+
+-- Datos públicos extra de la página
+alter table public.creators add column if not exists preview_urls text[] not null default '{}';
+alter table public.creators add column if not exists links jsonb not null default '{}';
+grant select (preview_urls, links) on public.creators to anon, authenticated;
+
+-- Planes: descripción y orden (cada creadora puede tener varios)
+alter table public.plans add column if not exists description text;
+alter table public.plans add column if not exists sort int not null default 0;
+alter table public.plans drop constraint if exists plans_price_check;
+alter table public.plans add constraint plans_price_check check (price_usd >= 3 and price_usd <= 500) not valid;
+alter table public.plans drop constraint if exists plans_interval_check;
+alter table public.plans add constraint plans_interval_check check (interval_days in (30, 90, 180, 365)) not valid;
+-- El dueño también ve sus planes inactivos
+drop policy if exists "plans_owner_read" on public.plans;
+create policy "plans_owner_read" on public.plans for select to authenticated
+  using (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()));
+
+-- Datos PRIVADOS de la creadora: identidad, contrato y datos de cobro.
+-- Solo los ven ella y el admin. Nunca aparecen en el catálogo.
+create table if not exists public.creator_private_info (
+  creator_id uuid primary key references public.creators(id) on delete cascade,
+  legal_name text,
+  birthdate date,
+  country text,
+  id_doc_path text,                 -- foto de identificación (bucket privado kyc)
+  selfie_path text,                 -- selfie sosteniendo la identificación
+  agreement_accepted_at timestamptz,
+  payout_method text,               -- paxum / transferencia / cripto / otro
+  payout_details text,
+  kyc_status text not null default 'none' check (kyc_status in ('none','submitted','approved','rejected')),
+  kyc_note text,
+  updated_at timestamptz not null default now()
+);
+alter table public.creator_private_info enable row level security;
+revoke all on public.creator_private_info from anon;
+grant select, insert, update on public.creator_private_info to authenticated;
+drop policy if exists "cpi_owner_rw" on public.creator_private_info;
+create policy "cpi_owner_rw" on public.creator_private_info for all to authenticated
+  using (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()))
+  with check (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()));
+drop policy if exists "cpi_admin_all" on public.creator_private_info;
+create policy "cpi_admin_all" on public.creator_private_info for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- La creadora solo puede pasar su verificación a "submitted"; aprobar/rechazar es del admin.
+create or replace function public.protect_cpi_columns()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.updated_at := now();
+  if public.is_privileged() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.kyc_status := case when new.kyc_status = 'submitted' then 'submitted' else 'none' end;
+    new.kyc_note := null;
+  else
+    if new.kyc_status is distinct from old.kyc_status then
+      new.kyc_status := case when new.kyc_status = 'submitted' and old.kyc_status <> 'approved'
+                             then 'submitted' else old.kyc_status end;
+    end if;
+    -- Si ya estaba aprobada y cambia sus documentos, vuelve a revisión
+    if old.kyc_status = 'approved' and (new.id_doc_path is distinct from old.id_doc_path
+        or new.selfie_path is distinct from old.selfie_path
+        or new.legal_name is distinct from old.legal_name
+        or new.birthdate is distinct from old.birthdate) then
+      new.kyc_status := 'submitted';
+    end if;
+    new.kyc_note := old.kyc_note;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_cpi_columns on public.creator_private_info;
+create trigger protect_cpi_columns
+  before insert or update on public.creator_private_info
+  for each row execute function public.protect_cpi_columns();
+
+-- Bucket PRIVADO para documentos de identidad: la creadora sube a su carpeta {uid}/,
+-- solo ella y el admin pueden verlos.
+insert into storage.buckets (id, name, public) values ('kyc','kyc', false)
+on conflict (id) do update set public = false;
+drop policy if exists "kyc_owner_insert" on storage.objects;
+create policy "kyc_owner_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'kyc' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "kyc_owner_update" on storage.objects;
+create policy "kyc_owner_update" on storage.objects for update to authenticated
+  using (bucket_id = 'kyc' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "kyc_owner_read" on storage.objects;
+create policy "kyc_owner_read" on storage.objects for select to authenticated
+  using (bucket_id = 'kyc' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+
+-- Contador de suscriptores reales (suscripciones activas) en cada creadora
+create or replace function public.refresh_subscriber_count()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare cid uuid := coalesce(new.creator_id, old.creator_id);
+begin
+  update public.creators c
+     set subscribers = (select count(*) from public.subscriptions s
+                         where s.creator_id = cid and s.status = 'active' and s.ends_at > now())
+   where c.id = cid and c.profile_id is not null;
+  return null;
+end;
+$$;
+drop trigger if exists refresh_subscriber_count on public.subscriptions;
+create trigger refresh_subscriber_count
+  after insert or update or delete on public.subscriptions
+  for each row execute function public.refresh_subscriber_count();

@@ -27,7 +27,8 @@ export async function requireAdmin(req: Request) {
 
 export function errorResponse(err: unknown) {
   const status = err instanceof HttpError ? err.status : 500;
-  const message = err instanceof Error ? err.message : "Error inesperado.";
+  const message =
+    err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Error inesperado.";
   if (status === 500) console.error(err);
   return Response.json({ error: message }, { status });
 }

@@ -8,6 +8,7 @@ export type SessionInfo = {
   userId: string | null;
   email: string | null;
   role: "user" | "creator" | "admin" | null;
+  wantsCreator: boolean;
 };
 
 // Sesión actual + rol (leído de profiles; la base de datos protege el rol).
@@ -17,6 +18,7 @@ export function useSession(): SessionInfo {
     userId: null,
     email: null,
     role: null,
+    wantsCreator: false,
   });
 
   useEffect(() => {
@@ -39,7 +41,14 @@ export function useSession(): SessionInfo {
           .maybeSingle();
         role = ((p as { role?: string } | null)?.role as SessionInfo["role"]) ?? "user";
       }
-      if (on) setInfo({ ready: true, userId: u?.id ?? null, email: u?.email ?? null, role });
+      if (on)
+        setInfo({
+          ready: true,
+          userId: u?.id ?? null,
+          email: u?.email ?? null,
+          role,
+          wantsCreator: Boolean(u?.user_metadata?.wants_creator),
+        });
     }
 
     load();

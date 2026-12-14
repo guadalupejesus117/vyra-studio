@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
@@ -13,6 +13,16 @@ export default function Login() {
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [creator, setCreator] = useState(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("modo") === "registro") setMode("up");
+    if (q.get("creadora") === "1") {
+      setMode("up");
+      setCreator(true);
+    }
+  }, []);
 
   async function forgot() {
     setMsg(null);
@@ -41,13 +51,13 @@ export default function Login() {
           email,
           password: pw,
           options: {
-            data: { display_name: name },
-            emailRedirectTo: `${window.location.origin}/panel`,
+            data: { display_name: name, wants_creator: creator },
+            emailRedirectTo: `${window.location.origin}/panel${creator ? "?creadora=1" : ""}`,
           },
         });
         if (error) throw error;
         if (data.session) {
-          router.push("/panel");
+          router.push(creator ? "/panel?creadora=1" : "/panel");
           return;
         }
         setMsg("Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.");
@@ -115,6 +125,12 @@ export default function Login() {
             value={pw}
             onChange={(e) => setPw(e.target.value)}
           />
+          {mode === "up" && (
+            <label className="age-check" style={{ margin: 0 }}>
+              <input type="checkbox" checked={creator} onChange={(e) => setCreator(e.target.checked)} />
+              Soy creadora y quiero vender mi contenido
+            </label>
+          )}
           <button className="button button-primary" disabled={loading} type="submit">
             {loading ? "..." : mode === "in" ? "Entrar" : "Registrarme"} <span>↗</span>
           </button>

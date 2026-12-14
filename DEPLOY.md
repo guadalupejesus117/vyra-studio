@@ -1,5 +1,7 @@
 # Poner VYRA STUDIO en línea y cobrando — paso a paso
 
+> ¿Primero quieres entender cómo funciona el negocio? Lee **GUIA.md**.
+
 Hay dos etapas:
 
 - **Etapa A (hoy, ~30 min):** la web en línea con **todo funcionando** y la
