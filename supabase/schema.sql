@@ -360,6 +360,21 @@ create table if not exists public.services (
   sort int not null default 0,
   created_at timestamptz not null default now()
 );
+-- Compatibilidad: si `services` ya existía con otra estructura (division/price_label/active),
+-- se agregan las columnas nuevas sin borrar nada.
+alter table public.services add column if not exists area text not null default 'studio';
+alter table public.services add column if not exists price_usd numeric;
+alter table public.services add column if not exists is_active boolean not null default true;
+alter table public.services add column if not exists sort int not null default 0;
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='division') then
+    execute $q$update public.services set area = lower(division) where lower(division) in ('platform','studio','management') and area = 'studio'$q$;
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='active') then
+    execute $q$update public.services set is_active = coalesce(active, true)$q$;
+  end if;
+  alter table public.services add constraint services_area_check check (area in ('platform','studio','management')) not valid;
+exception when duplicate_object then null; end $$;
 create unique index if not exists services_area_name_uniq on public.services(area, name);
 alter table public.services enable row level security;
 grant select on public.services to anon, authenticated;
@@ -385,6 +400,23 @@ create table if not exists public.service_requests (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Compatibilidad con una tabla `service_requests` anterior (topic/note)
+alter table public.service_requests add column if not exists requested_by uuid references public.profiles(id) on delete cascade;
+alter table public.service_requests add column if not exists details text;
+alter table public.service_requests add column if not exists quoted_price_usd numeric;
+alter table public.service_requests add column if not exists admin_note text;
+alter table public.service_requests add column if not exists updated_at timestamptz not null default now();
+do $$ begin
+  update public.service_requests r set requested_by = c.profile_id
+    from public.creators c where r.requested_by is null and c.id = r.creator_id;
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='service_requests' and column_name='note') then
+    execute $q$update public.service_requests set details = coalesce(details, nullif(concat_ws(' — ', topic, note), ''))$q$;
+  end if;
+  update public.service_requests set status = 'pending' where status not in ('pending','in_progress','done','canceled');
+  alter table public.service_requests add constraint service_requests_status_check
+    check (status in ('pending','in_progress','done','canceled')) not valid;
+exception when duplicate_object then null; end $$;
+alter table public.service_requests alter column status set default 'pending';
 alter table public.service_requests enable row level security;
 grant select, insert, update on public.service_requests to authenticated;
 
@@ -466,7 +498,7 @@ create unique index if not exists payments_provider_ref_uniq
   on public.payments(provider, provider_ref) where provider_ref is not null;
 alter table public.payments drop constraint if exists payments_status_check;
 alter table public.payments add constraint payments_status_check
-  check (status in ('pending','paid','failed','refunded','chargeback'));
+  check (status in ('pending','paid','failed','refunded','chargeback')) not valid;
 
 -- 3) Sesiones de pago (checkout). Las crea el servidor.
 create table if not exists public.checkout_sessions (
