@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
 import { resolveTheme, type ThemeConfig } from "@/lib/themes";
+import StickyCta from "@/components/StickyCta";
 
 // Maquetación de la página pública de una creadora. La usan la página real
 // (/creador/usuario) y la vista previa del editor, para que se vean idénticas.
@@ -104,11 +105,7 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
         </div>
       </div>
 
-      {!preview && c.fromPrice != null && (
-        <a className="cp-sticky" href="#planes">
-          Suscribirse desde ${c.fromPrice} USD <Icon name="down" />
-        </a>
-      )}
+      {!preview && c.fromPrice != null && <StickyCta label={`Suscribirse desde $${c.fromPrice} USD`} />}
     </div>
   );
 }

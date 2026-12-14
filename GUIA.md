@@ -4,6 +4,54 @@ Lenguaje sencillo, sin tecnicismos. Si solo lees una cosa, lee la **sección 1**
 
 ---
 
+## 0. Publicar y cobrar HOY, en este orden (≈ 1 hora)
+
+Lo hacen tus cuentas; yo no puedo escribir contraseñas ni llaves.
+
+1. **Supabase** → SQL Editor → pega **todo** `supabase/schema.sql` → Run.
+   Es seguro repetirlo; no borra nada de lo que ya tienes.
+2. **NOWPayments** (cripto, se activa el mismo día) → nowpayments.io → crea cuenta →
+   pon tu billetera USDT donde quieres recibir → *Settings → Payments*:
+   copia la **API key** y crea el **IPN secret**. En IPN pon la URL
+   `https://TU-DIRECCION/api/payments/webhook/nowpayments`.
+3. **Stripe** (tarjeta para creadoras generales) → sección 4 de esta guía.
+   Si hoy no te da tiempo, deja `CARD_PROVIDER=sandbox` y cobra con cripto.
+4. **Vercel** → importa el repo → *Settings → Environment Variables*, pega:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+   `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `PAYMENT_WEBHOOK_SECRET`
+   (texto largo al azar), `CRON_SECRET` (otro texto al azar),
+   `CRYPTO_PROVIDER=nowpayments`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`,
+   `CARD_PROVIDER=stripe` + `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET`
+   (o `CARD_PROVIDER=sandbox` si aún no tienes Stripe). Deploy.
+5. **Supabase** → Authentication → URL Configuration → Site URL = tu dirección
+   de Vercel; Redirect URLs = `https://TU-DIRECCION/**`.
+6. **Hazte admin**: regístrate en tu web y en SQL Editor corre
+   `update public.profiles set role = 'admin' where email = 'TU-CORREO';`
+7. **Bot de Telegram**: @BotFather → `/newbot` → copia el token → en Vercel
+   `TELEGRAM_BOT_TOKEN` y `TELEGRAM_WEBHOOK_SECRET` → Redeploy → en tu web
+   **Admin → Resumen → Conectar bot de Telegram**.
+8. **GitHub**: une el PR #2 y luego el PR #1 (botón *Merge*). Vercel publica solo.
+9. **Prueba real pequeña**: paga $3–5 con cripto a una creadora tuya de prueba y
+   revisa en Admin que aparezca la venta y el acceso.
+
+### Qué se cobra desde hoy
+| Creadora | Tarjeta | Cripto |
+|---|---|---|
+| General | Stripe (cuando pegues sus llaves) | NOWPayments, hoy mismo |
+| +18 | CCBill o Verotel, **cuando te aprueben** (semanas) | NOWPayments, hoy mismo |
+
+Las creadoras +18 **nunca** se cobran con Stripe: el sistema lo bloquea aunque
+alguien lo intente. Cada creadora elige "General" o "Solo adultos (+18)" al
+darse de alta; tú lo ves y lo puedes cambiar en **Admin → Creadores → Tipo**.
+
+### Cómo ve el precio el fan
+La creadora pone el precio en dólares (ej. $5). El fan ve **"$5 USD ≈ $100 MXN aprox."**
+según su país. Con Stripe paga en su moneda; con tarjeta +18 su banco convierte;
+con cripto paga el equivalente en la moneda que elija. El pago con cripto cubre un
+periodo y no se renueva solo: al vencer, el fan vuelve a pagar.
+
+---
+
 ## 1. Cómo funciona el negocio en 1 minuto
 
 1. **La creadora** se registra en tu web, arma su página (foto, fotos de muestra,
@@ -96,7 +144,7 @@ de verdad, sigue la sección 4 (Stripe).
 
 ---
 
-## 4. Cobrar DINERO REAL con Stripe (1 día)
+## 4. Stripe paso a paso (creadoras generales)
 
 VYRA ahora es una **agencia para creadoras** (edición, redes, crecimiento y
 suscripciones). Por eso puede usar **Stripe**, que aprueba en horas o 1 día,
@@ -121,7 +169,7 @@ Lo que **solo tú** puedes hacer (yo no puedo escribir tus contraseñas ni llave
    `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`.
    Copia el **Secreto de firma** (empieza con `whsec_`).
 6. En **Vercel → Settings → Environment Variables** pega:
-   `PAYMENT_PROVIDER` = `stripe`, `STRIPE_SECRET_KEY` = tu `sk_...`,
+   `CARD_PROVIDER` = `stripe`, `STRIPE_SECRET_KEY` = tu `sk_...`,
    `STRIPE_WEBHOOK_SECRET` = tu `whsec_...`. Pulsa **Redeploy**.
 
 **Primero prueba con las llaves `sk_test_`**: paga con `4242 4242 4242 4242`,
@@ -136,11 +184,12 @@ creadoras **con cuenta en México**. Para creadoras de otros países:
 - más adelante abres una empresa en EE. UU. (LLC) y con eso Stripe paga a
   EE. UU., Canadá, Reino Unido y Europa.
 
-### Modo +18 (apagado)
-La web ya no muestra nada de +18. El conector de **CCBill** sigue en el código,
-apagado. Solo si algún día decides vender contenido adulto: cuenta CCBill,
-`PAYMENT_PROVIDER=ccbill` y `NEXT_PUBLIC_ADULT_MODE=1` (ver DEPLOY.md → Etapa C).
-**Nunca** vendas contenido adulto con Stripe.
+### Tarjeta para creadoras +18 (CCBill o Verotel)
+Solicita cuenta en **ccbill.com** o **verotel.com** hoy (tardan días o semanas).
+Cuando te aprueben pega en Vercel `ADULT_CARD_PROVIDER=ccbill` y sus 5 datos, o
+`ADULT_CARD_PROVIDER=verotel` + `VEROTEL_SHOP_ID` + `VEROTEL_SIGNATURE_KEY`
+(postback: `https://TU-DIRECCION/api/payments/webhook/verotel`). Mientras tanto,
+las +18 cobran con cripto.
 
 Recomendado además (no obligatorio para arrancar):
 - Correo propio para los avisos (Supabase → Authentication → SMTP).

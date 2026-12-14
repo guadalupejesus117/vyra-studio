@@ -407,3 +407,10 @@ select.auth-input{appearance:auto}
 .pay-note{font-size:12px;line-height:1.55;opacity:.7;margin:6px 0 0}
 .plan-local{font-size:12px;margin-top:4px;opacity:.75}
 .age-badge{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;border:2px solid var(--pink);font:800 18px var(--display);color:var(--pink);margin-bottom:12px}
+.cp-sticky{transition:opacity .25s,transform .25s}
+.cp-sticky.is-hidden{opacity:0;transform:translateY(20px);pointer-events:none}
+.cp-preview .cp-head{flex-direction:column;align-items:center;text-align:center}
+.cp-preview .cp-name,.cp-preview .cp-meta{justify-content:center}
+.cp-preview .cp-id{min-width:0}
+.age-gate{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+@media(max-width:860px){.cp-avatar{width:104px;height:104px;font-size:40px}}

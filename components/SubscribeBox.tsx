@@ -104,35 +104,6 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
   return (
     <>
       {plans.length === 0 && <div className="panel-empty">Este creador aún no tiene planes.</div>}
-      <div className="plans-grid">
-        {plans.map((p) => (
-          <div className="plan-card" key={p.id}>
-            <div>
-              <div className="plan-name">{p.name}</div>
-              <div className="plan-sub">
-                {p.description || "Acceso privado"} · se renueva cada {p.intervalDays} días
-              </div>
-              <LocalPrice usd={p.priceUsd} />
-            </div>
-            <div className="plan-right">
-              <div className="plan-price">
-                ${p.priceUsd}
-                <small> USD{periodLabel(p.intervalDays)}</small>
-              </div>
-              {checking ? (
-                <span className="button button-light">…</span>
-              ) : active ? (
-                sub?.plan_id === p.id ? <span className="sub-pill"><Icon name="check" size={13} /> Tu plan</span> : null
-              ) : (
-                <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy || noMethods}>
-                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <Icon name="arrow" />
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
       {!active && !checking && plans.length > 0 && !noMethods && (
         <div className="pay-methods" role="radiogroup" aria-label="Forma de pago">
           {options.card && (
@@ -161,6 +132,35 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
               : "El precio está en dólares; si tu tarjeta es de otro país, tu banco lo convierte a tu moneda. Se renueva solo; cancelas cuando quieras."}
         </p>
       )}
+
+      <div className="plans-grid">
+        {plans.map((p) => (
+          <div className="plan-card" key={p.id}>
+            <div>
+              <div className="plan-name">{p.name}</div>
+              <div className="plan-sub">
+                {p.description || "Acceso privado"} · se renueva cada {p.intervalDays} días
+              </div>
+              <LocalPrice usd={p.priceUsd} />
+            </div>
+            <div className="plan-right">
+              <div className="plan-price">
+                ${p.priceUsd}
+                <small> USD{periodLabel(p.intervalDays)}</small>
+              </div>
+              {checking ? (
+                <span className="button button-light">…</span>
+              ) : active ? (
+                sub?.plan_id === p.id ? <span className="sub-pill"><Icon name="check" size={13} /> Tu plan</span> : null
+              ) : (
+                <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy || noMethods}>
+                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <Icon name="arrow" />
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
 
       {!active && !checking && userId && (
         <label className="age-check">

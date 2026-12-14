@@ -144,13 +144,15 @@ create unique index if not exists subscriptions_user_creator_uniq
 -- Crea el perfil automáticamente al registrarse un usuario
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  nm text;
 begin
+  -- public_name: 2 a 80 caracteres o vacío (regla de una tabla profiles anterior).
+  nm := left(btrim(coalesce(nullif(btrim(new.raw_user_meta_data->>'display_name'), ''),
+                            split_part(new.email, '@', 1))), 80);
+  if nm is not null and char_length(nm) < 2 then nm := null; end if;
   insert into public.profiles (id, email, public_name)
-  values (
-    new.id,
-    new.email,
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email,'@',1))
-  )
+  values (new.id, new.email, nm)
   on conflict (id) do nothing;
   return new;
 end;
@@ -234,6 +236,12 @@ where not exists (select 1 from public.plans p where p.creator_id = c.id);
 -- Columnas que el código necesita aunque la tabla profiles ya existiera antes.
 alter table public.profiles add column if not exists role text not null default 'user';
 alter table public.profiles add column if not exists is_adult_verified boolean not null default false;
+-- Compatibilidad: una tabla profiles anterior tenía role solo ('creator','admin').
+-- El código usa 'user' para fans, así que se reemplaza esa regla (sin tocar datos).
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('user','creator','admin')) not valid;
+alter table public.profiles alter column role set default 'user';
 
 -- ¿El usuario actual es admin? (security definer: evita recursión con RLS)
 create or replace function public.is_admin()
@@ -373,8 +381,12 @@ do $$ begin
   if exists (select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='active') then
     execute $q$update public.services set is_active = coalesce(active, true)$q$;
   end if;
-  alter table public.services add constraint services_area_check check (area in ('platform','studio','management')) not valid;
-exception when duplicate_object then null; end $$;
+end $$;
+-- Reglas viejas de `services` (division en MAYÚSCULAS) ya no aplican: se quitan.
+alter table public.services drop constraint if exists services_division_check;
+alter table public.services drop constraint if exists services_area_check;
+alter table public.services add constraint services_area_check
+  check (area in ('platform','studio','management')) not valid;
 create unique index if not exists services_area_name_uniq on public.services(area, name);
 alter table public.services enable row level security;
 grant select on public.services to anon, authenticated;
@@ -412,10 +424,16 @@ do $$ begin
   if exists (select 1 from information_schema.columns where table_schema='public' and table_name='service_requests' and column_name='note') then
     execute $q$update public.service_requests set details = coalesce(details, nullif(concat_ws(' — ', topic, note), ''))$q$;
   end if;
-  update public.service_requests set status = 'pending' where status not in ('pending','in_progress','done','canceled');
-  alter table public.service_requests add constraint service_requests_status_check
-    check (status in ('pending','in_progress','done','canceled')) not valid;
-exception when duplicate_object then null; end $$;
+end $$;
+-- La tabla anterior usaba otros estados (nueva/en_proceso/cerrada) con una regla del
+-- MISMO nombre: primero se quita la regla vieja, luego se traducen los datos.
+alter table public.service_requests drop constraint if exists service_requests_status_check;
+update public.service_requests set status = case status
+    when 'nueva' then 'pending' when 'en_proceso' then 'in_progress' when 'cerrada' then 'done'
+    else 'pending' end
+  where status is null or status not in ('pending','in_progress','done','canceled');
+alter table public.service_requests add constraint service_requests_status_check
+  check (status in ('pending','in_progress','done','canceled')) not valid;
 alter table public.service_requests alter column status set default 'pending';
 alter table public.service_requests enable row level security;
 grant select, insert, update on public.service_requests to authenticated;

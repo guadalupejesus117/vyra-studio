@@ -32,7 +32,7 @@ Hay dos etapas:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → API Keys → **publishable** (`sb_publishable_…`) |
 | `SUPABASE_SECRET_KEY` | Supabase → API Keys → **secret** (`sb_secret_…`) |
 | `NEXT_PUBLIC_SITE_URL` | tu dirección final, ej. `https://vyra-studio.vercel.app` |
-| `PAYMENT_PROVIDER` | `sandbox` |
+| `CARD_PROVIDER` | `sandbox` |
 | `PAYMENT_WEBHOOK_SECRET` | un texto largo al azar (ej. 40 letras/números) |
 | `CRON_SECRET` | otro texto largo al azar |
 
@@ -81,7 +81,7 @@ Resumen técnico:
 
 | Variable en Vercel | Valor |
 |---|---|
-| `PAYMENT_PROVIDER` | `stripe` |
+| `CARD_PROVIDER` | `stripe` |
 | `STRIPE_SECRET_KEY` | `sk_test_…` (pruebas) o `sk_live_…` (real) |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` del webhook |
 
@@ -102,8 +102,10 @@ Prueba con `sk_test_`: tarjeta `4242 4242 4242 4242`; rechazo `4000 0000 0000 00
 
 ## ETAPA C — (Opcional, apagada) Cobro +18 con CCBill
 
-Solo si decides vender contenido adulto. Agrega también `NEXT_PUBLIC_ADULT_MODE=1`
-(vuelve a mostrar el aviso +18 y la sección 2257).
+Para creadoras de la categoría +18: `ADULT_CARD_PROVIDER=ccbill` (o `verotel` con
+`VEROTEL_SHOP_ID` y `VEROTEL_SIGNATURE_KEY`). Cripto para todas: `CRYPTO_PROVIDER=nowpayments`
+con `NOWPAYMENTS_API_KEY` y `NOWPAYMENTS_IPN_SECRET`. El orden completo para publicar hoy
+está en **GUIA.md, sección 0**.
 
 Stripe y PayPal **no aceptan contenido +18**; congelan la cuenta. CCBill sí.
 
@@ -125,7 +127,7 @@ Stripe y PayPal **no aceptan contenido +18**; congelan la cuenta. CCBill sí.
 
 | Variable | Valor |
 |---|---|
-| `PAYMENT_PROVIDER` | `ccbill` |
+| `ADULT_CARD_PROVIDER` | `ccbill` |
 | `CCBILL_CLIENT_ACCNUM` | tu Client Account Number |
 | `CCBILL_CLIENT_SUBACC` | tu Subaccount |
 | `CCBILL_FLEXFORM_ID` | el ID del FlexForm |
