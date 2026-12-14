@@ -156,3 +156,9 @@
 .admin-scroll{overflow-x:auto}.mini-btn{background:#2a1b3e;border:1px solid var(--line);color:#f1e6fa;border-radius:7px;padding:6px 10px;font:600 11px var(--font);cursor:pointer;margin:2px}.mini-btn:hover{border-color:#b58be8}.mini-btn.danger{color:#ffb3b3}
 .admin-row-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 22px}.admin-row-form .auth-input{flex:1;min-width:150px}
 select.auth-input{appearance:auto}
+.age-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#cbbfd8;margin:14px 0;max-width:640px;line-height:1.5}.age-check input{margin-top:3px}.age-check a{color:var(--pink)}
+.pay-card{max-width:440px;background:linear-gradient(150deg,#21172f,#171020);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:10px}.pay-row{display:flex;gap:10px}.pay-row .auth-input{flex:1;min-width:0}.pay-total{display:flex;justify-content:space-between;font:700 18px var(--display);margin-bottom:6px}.test-banner{display:inline-block;background:#3a2a10;border:1px solid #b8862f88;color:#ffe2a8;border-radius:9px;padding:9px 13px;font-size:12px;margin:6px 0 20px}
+.legal-bar{width:min(1160px,calc(100% - 64px));margin:60px auto 0;padding:22px 0 40px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:18px;font-size:11px;color:#8f829d}.legal-bar a:hover{color:var(--pink)}
+.legal-doc{max-width:760px;color:#cbbfd8;font-size:14px;line-height:1.8}.legal-doc h3{color:#fff;margin-top:28px}
+.age-gate{position:fixed;inset:0;z-index:100;background:#0b0714f2;display:grid;place-items:center;padding:20px}.age-gate>div{max-width:440px;text-align:center;background:#1e142b;border:1px solid var(--line);border-radius:14px;padding:30px}.age-gate p{color:#b9aec5;font-size:14px;line-height:1.7}.age-gate .hero-actions{justify-content:center;margin-top:18px}
+.link-btn{background:none;border:0;padding:0;color:var(--pink);font:inherit;cursor:pointer;text-decoration:underline}

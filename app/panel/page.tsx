@@ -7,13 +7,16 @@ import SiteHeader from "@/components/SiteHeader";
 import CreatorEditor from "@/components/CreatorEditor";
 import ServiceRequests from "@/components/ServiceRequests";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
-import { fetchCreatorChannel, telegramHref } from "@/lib/access";
+import { fetchMyAccess } from "@/lib/access";
+import CreatorEarnings from "@/components/CreatorEarnings";
 import { useSession } from "@/lib/useSession";
 
 type SubRow = {
   id: string;
   status: string;
   ends_at: string;
+  auto_renew: boolean;
+  provider: string | null;
   creator_id: string;
   creators: { username: string; display_name: string } | null;
   plans: { name: string; price_usd: number } | null;
@@ -35,7 +38,8 @@ export default function Panel() {
   const router = useRouter();
   const session = useSession();
   const [subs, setSubs] = useState<SubRow[]>([]);
-  const [channels, setChannels] = useState<Record<string, string | null>>({});
+  const [channels, setChannels] = useState<Record<string, { link: string; personal: boolean } | null>>({});
+  const [reload, setReload] = useState(0);
   const [loadingSubs, setLoadingSubs] = useState(true);
 
   useEffect(() => {
@@ -50,7 +54,7 @@ export default function Panel() {
     (async () => {
       const { data: rows } = await sb
         .from("subscriptions")
-        .select("id, status, ends_at, creator_id, creators(username, display_name), plans(name, price_usd)")
+        .select("id, status, ends_at, auto_renew, provider, creator_id, creators(username, display_name), plans(name, price_usd)")
         .eq("user_id", uid)
         .order("ends_at", { ascending: false });
       const list = (rows as unknown as SubRow[]) ?? [];
@@ -58,14 +62,22 @@ export default function Panel() {
       setSubs(list);
       setLoadingSubs(false);
       const entries = await Promise.all(
-        list.filter(isActive).map(async (s) => [s.creator_id, await fetchCreatorChannel(s.creator_id)] as const)
+        list.filter(isActive).map(async (s) => [s.creator_id, await fetchMyAccess(s.creator_id)] as const)
       );
       if (on) setChannels(Object.fromEntries(entries));
     })();
     return () => {
       on = false;
     };
-  }, [session.ready, session.userId]);
+  }, [session.ready, session.userId, reload]);
+
+  async function cancelRenew(s: SubRow) {
+    if (!supabase) return;
+    if (!confirm("¿Apagar la renovación automática? Conservas el acceso hasta la fecha de fin.")) return;
+    await supabase.rpc("cancel_auto_renew", { p_sub: s.id });
+    if (s.provider === "ccbill") window.open("https://support.ccbill.com", "_blank");
+    setReload((r) => r + 1);
+  }
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
@@ -136,8 +148,16 @@ export default function Panel() {
                       <div className="sub-main">
                         <div className="sub-name">{name}</div>
                         <div className="sub-meta">
-                          {active ? "Vence" : "Venció"} el {fmt(s.ends_at)} · $
-                          {s.plans?.price_usd ?? 5}/mes
+                          {active ? (s.auto_renew ? "Se renueva" : "Termina") : "Venció"} el{" "}
+                          {fmt(s.ends_at)} · ${s.plans?.price_usd ?? 5}/mes
+                          {active && s.auto_renew && (
+                            <>
+                              {" · "}
+                              <button className="link-btn" onClick={() => cancelRenew(s)}>
+                                Cancelar renovación
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                       <div className="sub-actions">
@@ -147,7 +167,7 @@ export default function Panel() {
                         {active && tg ? (
                           <a
                             className="button button-light"
-                            href={telegramHref(tg)}
+                            href={tg.link}
                             target="_blank"
                             rel="noreferrer"
                           >
@@ -171,6 +191,8 @@ export default function Panel() {
               y aprueba tu perfil antes de que aparezca en el catálogo.
             </p>
             <CreatorEditor />
+
+            <CreatorEarnings userId={session.userId} />
 
             <h3 className="panel-section-title">Servicios de Studio y Management</h3>
             <p className="ce-intro">

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
-import { fetchCreatorChannel } from "@/lib/access";
+
 
 type Loaded = {
   id: string;
@@ -38,6 +38,7 @@ export default function CreatorEditor() {
   const [category, setCategory] = useState("");
   const [bio, setBio] = useState("");
   const [telegram, setTelegram] = useState("");
+  const [chatId, setChatId] = useState("");
   const [price, setPrice] = useState("5");
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -74,7 +75,10 @@ export default function CreatorEditor() {
           setDisplayName(row.display_name ?? "");
           setCategory(row.category ?? "");
           setBio(row.bio ?? "");
-          setTelegram((await fetchCreatorChannel(row.id)) ?? "");
+          const { data: priv } = await supabase.rpc("creator_private", { p_creator: row.id });
+          const pr = ((priv as { telegram_channel: string | null; telegram_chat_id: string | null }[]) ?? [])[0];
+          setTelegram(pr?.telegram_channel ?? "");
+          setChatId(pr?.telegram_chat_id ?? "");
           setAvatarUrl(row.avatar_url ?? null);
           setStatus(row.status ?? "active");
           const p = row.plans?.[0];
@@ -140,6 +144,7 @@ export default function CreatorEditor() {
         category: category.trim() || null,
         bio: bio.trim() || null,
         telegram_channel: telegram.trim() || null,
+        telegram_chat_id: chatId.trim() || null,
         avatar_url: newAvatarUrl,
         avatar_char: displayName.trim().charAt(0).toUpperCase(),
       };
@@ -287,6 +292,19 @@ export default function CreatorEditor() {
         value={telegram}
         onChange={(e) => setTelegram(e.target.value)}
       />
+
+      <label className="ce-label">ID del canal para el bot (opcional, recomendado)</label>
+      <input
+        className="auth-input"
+        placeholder="-100XXXXXXXXXX"
+        value={chatId}
+        onChange={(e) => setChatId(e.target.value)}
+      />
+      <div className="ce-hint">
+        Agrega el bot de VYRA como administrador de tu canal privado y pega aquí su ID. Así
+        cada suscriptor recibe una invitación personal de un solo uso y el bot lo saca cuando
+        deja de pagar. Sin esto, se comparte el enlace general del canal.
+      </div>
 
       <label className="ce-label">Precio mensual (USD)</label>
       <input

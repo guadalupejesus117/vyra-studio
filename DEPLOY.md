@@ -1,88 +1,132 @@
-# Poner VYRA STUDIO en línea — paso a paso
+# Poner VYRA STUDIO en línea y cobrando — paso a paso
 
-Tiempo: ~20 minutos. Necesitas tu cuenta de **Supabase** (ya la tienes) y una
-cuenta gratis de **Vercel** (entra con tu GitHub).
+Hay dos etapas:
+
+- **Etapa A (hoy, ~30 min):** la web en línea con **todo funcionando** y la
+  **pasarela de prueba**: el flujo de cobro es el real (página de pago → aviso
+  firmado del procesador → activación en el servidor → acceso → renovación →
+  vencimiento → pago al creador), pero con tarjetas de prueba.
+- **Etapa B (cuando CCBill apruebe tu cuenta):** cambias 6 variables y empieza a
+  cobrar dinero real. No hay que tocar código.
 
 ---
 
-## 1. Actualizar la base de datos (Supabase)
+## ETAPA A
 
+### A1. Base de datos (Supabase)
 1. Supabase → tu proyecto → **SQL Editor** → **New query**.
-2. Copia **todo** `supabase/schema.sql`, pégalo y pulsa **Run**. Debe decir *Success*.
-   (Se puede ejecutar varias veces sin romper nada.)
+2. Pega **todo** `supabase/schema.sql` → **Run** → debe decir *Success*.
+   (Se puede ejecutar las veces que quieras.)
 
-Esto agrega:
-- El **arreglo de seguridad**: nadie puede darse rol de admin a sí mismo, y un
-  creador no puede auto-aprobarse, verificarse ni cambiarse la comisión.
-- El **canal privado de Telegram** deja de ser público: solo lo ve quien tiene
-  suscripción activa (o el dueño, o el admin).
-- Tablas de **servicios** (Platform / Studio / Management) y **solicitudes**.
-- Permisos de **admin** para ver y gestionar todo.
+### A2. Publicar la web (Vercel)
+1. https://vercel.com → **Sign up with GitHub** → **Add New → Project** →
+   `vyra-studio` → **Import**.
+2. **Environment Variables** (copia y pega):
 
-## 2. Publicar la web (Vercel)
+| Variable | Valor |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → API Keys → **publishable** (`sb_publishable_…`) |
+| `SUPABASE_SECRET_KEY` | Supabase → API Keys → **secret** (`sb_secret_…`) |
+| `NEXT_PUBLIC_SITE_URL` | tu dirección final, ej. `https://vyra-studio.vercel.app` |
+| `PAYMENT_PROVIDER` | `sandbox` |
+| `PAYMENT_WEBHOOK_SECRET` | un texto largo al azar (ej. 40 letras/números) |
+| `CRON_SECRET` | otro texto largo al azar |
 
-1. Entra a https://vercel.com → **Sign up with GitHub**.
-2. **Add New → Project** → elige `vyra-studio` → **Import**.
-3. En **Environment Variables** agrega:
+3. **Deploy**. La tarea diaria (renovaciones y vencimientos) ya queda
+   programada sola por `vercel.json` (todos los días 9:00 UTC).
 
-   | Nombre | Valor (Supabase → Project Settings → API Keys) |
-   |---|---|
-   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL (`https://xxxx.supabase.co`) |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | llave **publishable** (`sb_publishable_...`) |
-   | `SUPABASE_SECRET_KEY` | llave **secret** (`sb_secret_...`) — solo para invitar creadores |
-
-4. **Deploy**. Al terminar te da una dirección tipo `https://vyra-studio.vercel.app`.
-
-> La rama que publica Vercel es `main`. Hasta que se una el PR, puedes elegir la
-> rama del PR en Vercel → Settings → Git → Production Branch.
-
-## 3. Decirle a Supabase cuál es tu dirección
-
+### A3. Decirle a Supabase tu dirección
 Supabase → **Authentication → URL Configuration**:
-- **Site URL**: `https://TU-DIRECCION.vercel.app`
-- **Redirect URLs**: agrega `https://TU-DIRECCION.vercel.app/**`
+- **Site URL**: tu dirección de Vercel
+- **Redirect URLs**: `https://TU-DIRECCION/**`
 
-Sin esto, los correos de confirmación, invitación y "olvidé mi contraseña"
-apuntan a `localhost`.
-
-## 4. Hacerte administrador (una sola vez)
-
-1. En tu web, entra a **/login → Regístrate** con tu correo.
-2. Supabase → **SQL Editor** → ejecuta (con tu correo):
+### A4. Hacerte administrador
+1. En tu web: **Iniciar sesión → Regístrate**.
+2. Supabase → SQL Editor:
    ```sql
    update public.profiles set role = 'admin' where email = 'TU-CORREO';
    ```
-3. Vuelve a la web: en el menú aparece **Admin**.
 
-## 5. Prueba rápida (5 minutos)
+### A5. Telegram (para dar y quitar acceso solo)
+1. En Telegram habla con **@BotFather** → `/newbot` → copia el **token**.
+2. En Vercel agrega `TELEGRAM_BOT_TOKEN` = el token y
+   `TELEGRAM_WEBHOOK_SECRET` = un texto largo al azar → **Redeploy**.
+3. En tu web: **Admin → Resumen → Conectar bot de Telegram**.
+4. Cada creador agrega el bot como **administrador** de su canal privado y pone el
+   **ID del canal** (empieza con `-100…`) en su panel. Para saber el ID: reenviar
+   un mensaje del canal a **@userinfobot**.
 
-- [ ] Con otra cuenta (otro correo): **Mi panel → Publicar mi perfil**. Queda "en revisión".
-- [ ] Como admin: **Admin → Creadores → Aprobar**. Ahora aparece en **/explorar**.
-- [ ] Con una tercera cuenta: entra al creador → **Suscribirse** (pago simulado) → ve el botón de Telegram.
-- [ ] El creador pide un servicio en su panel → en **Admin → Solicitudes** pones estado, cotización y nota → el creador lo ve.
-- [ ] **Admin → Servicios y precios**: cambia un precio → se ve en **/servicios**.
-- [ ] **Admin → Resumen → Invitar a un creador**: le llega un correo para crear contraseña.
+Sin el bot, el comprador recibe el enlace general del canal (funciona, pero no se
+le puede sacar automáticamente al vencer).
+
+### A6. Prueba completa (10 min)
+- [ ] Cuenta 2: **Mi panel → Publicar mi perfil** → queda "en revisión".
+- [ ] Admin: **Creadores → Aprobar** → aparece en /explorar.
+- [ ] Cuenta 3: entra al creador → marca "soy mayor de 18" → **Suscribirse** →
+      tarjeta `4000 0000 0000 0002` (rechaza) y luego `4242 4242 4242 4242` (aprueba).
+- [ ] Ves "Pago aprobado" y el botón de Telegram. En Admin aparecen la venta y la comisión.
+- [ ] La creadora ve **Mis ganancias**. Admin → **Pagos a creadores → Registrar**.
+- [ ] Comprador: **Cancelar renovación** → al llegar la fecha se le retira el acceso.
 
 ---
 
-## Qué funciona ya
+## ETAPA B — Cobro real con CCBill
 
-- Registro, login, recuperar contraseña, invitación de creadores por correo.
-- Creadores: perfil público con foto, precio y canal privado; solicitar servicios
-  de Studio/Management y ver la respuesta.
-- Compradores: explorar, suscribirse (30 días), ver sus suscripciones y su acceso.
-- Admin: aprobar / suspender / verificar creadores, comisión por creador, roles de
-  usuarios, solicitudes, servicios y precios, suscripciones, pagos y estadísticas.
-- Seguridad por fila (RLS): cada creador solo ve lo suyo; solo el admin ve todo.
+Stripe y PayPal **no aceptan contenido +18**; congelan la cuenta. CCBill sí.
 
-## Qué NO está listo (y por qué)
+### Lo que tú tienes que tramitar (no lo puedo hacer yo)
+1. **Solicitar cuenta de comerciante** en https://ccbill.com (Merchant → Apply).
+   Piden: datos de tu **empresa o persona física con actividad**, identificación,
+   cuenta bancaria, la **URL de tu web ya publicada** con Términos, Privacidad,
+   Reembolsos, 2257 y verificación de edad visibles (ya están en `/legal/...`,
+   pero que los revise un abogado). La aprobación suele tardar **semanas**.
+2. Cuando te aprueben, en el **CCBill Admin Portal**:
+   - Anota tu **Client Account Number** y **Subaccount**.
+   - Pide/obtén tu **Salt (encryption key)** (Account Info, o soporte de CCBill).
+   - Crea un **FlexForm** con **Dynamic Pricing** activado → anota su **FlexForm ID**.
+     URL de aprobación: `https://TU-DIRECCION/panel`.
+   - **Webhooks**: URL `https://TU-DIRECCION/api/payments/webhook/ccbill?key=TU-CLAVE`,
+     formato **JSON**, todos los eventos (NewSaleSuccess, NewSaleFailure,
+     RenewalSuccess, RenewalFailure, Cancellation, Expiration, Refund, Chargeback…).
+3. En Vercel cambia/agrega y haz **Redeploy**:
 
-- **Cobro real**: los pagos son **simulados**. Para +18 hace falta un procesador
-  como **CCBill o Segpay**; su aprobación tarda **semanas** y pide empresa,
-  documentos legales y verificación de edad. Stripe/PayPal no aceptan +18.
-  Cuando lo aprueben, la activación de suscripciones pasa a un webhook del
-  procesador (ver PLAN.md sección 4).
-- **Verificación de edad** (Veriff/Yoti): por ahora solo una casilla de "soy mayor de 18".
-- **Telegram automático**: el comprador recibe el enlace del canal; el bot que
-  expulsa al vencer es la Fase 5 del plan.
-- **Payouts** a creadores y **documentos legales** (Términos, Privacidad, 2257).
+| Variable | Valor |
+|---|---|
+| `PAYMENT_PROVIDER` | `ccbill` |
+| `CCBILL_CLIENT_ACCNUM` | tu Client Account Number |
+| `CCBILL_CLIENT_SUBACC` | tu Subaccount |
+| `CCBILL_FLEXFORM_ID` | el ID del FlexForm |
+| `CCBILL_SALT` | tu Salt |
+| `CCBILL_WEBHOOK_KEY` | la misma `TU-CLAVE` que pusiste en la URL del webhook |
+
+4. Haz una compra real pequeña con tu tarjeta y revísala en Admin → Suscripciones y pagos.
+
+CCBill cobra en la moneda del comprador, hace los re-cobros mensuales, maneja
+impuestos y contracargos (Merchant of Record) y te liquida en USD. Nuestro
+servidor solo acepta sus avisos desde las IPs oficiales de CCBill y con tu clave.
+
+### También recomendado antes de cobrar real
+- **Verificación de edad con proveedor** (Veriff o Yoti): hoy queda registrada la
+  autodeclaración con fecha, IP y navegador. Algunos países/estados exigen
+  verificación con documento.
+- **Payouts**: cuenta en **Paxum** (o transferencia) para pagar a creadores; el
+  panel calcula el saldo y registras cada pago.
+- **Correo propio** en Supabase (Authentication → SMTP) para que los correos no
+  caigan en spam.
+- Revisión legal de `/legal/terminos`, `/legal/privacidad`, `/legal/reembolsos`,
+  `/legal/contenido`.
+
+---
+
+## Cómo funciona el cobro (para que lo entiendas)
+1. El comprador pulsa **Suscribirse** → el servidor crea una *sesión de pago* y lo
+   manda a la página del procesador (prueba o CCBill).
+2. El comprador paga **en la página del procesador** (VYRA nunca ve la tarjeta).
+3. El procesador manda un **aviso (webhook)** a VYRA. El servidor verifica que sea
+   auténtico (firma o IP+clave) y recién ahí **activa la suscripción 30 días**,
+   registra el pago, calcula la **comisión** y crea la **invitación de Telegram**.
+4. Cada mes el procesador **re-cobra** y avisa → se extiende el acceso.
+5. Si cancela, no paga, pide reembolso o hace contracargo → se **retira el acceso**.
+6. El navegador **no puede** crear suscripciones ni pagos por su cuenta (bloqueado
+   en la base de datos).

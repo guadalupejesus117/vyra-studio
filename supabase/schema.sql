@@ -434,3 +434,166 @@ on conflict (area, name) do nothing;
 -- SOLO esta línea en el SQL Editor después de registrarte en la web:
 --   update public.profiles set role = 'admin' where email = 'TU-CORREO@ejemplo.com';
 -- ============================================================
+
+-- ============================================================
+-- Fase 6: COBRO REAL por servidor, Telegram, ganancias y payouts
+-- A partir de aquí el navegador YA NO puede crear suscripciones ni pagos.
+-- Solo el servidor (webhook del procesador con la llave secreta) los escribe.
+-- ============================================================
+
+-- 1) Cerrar la auto-activación desde el navegador
+drop policy if exists "subs_self_insert" on public.subscriptions;
+drop policy if exists "subs_self_update" on public.subscriptions;
+drop policy if exists "payments_self_insert" on public.payments;
+revoke insert, update, delete on public.subscriptions from anon, authenticated;
+revoke insert, update, delete on public.payments from anon, authenticated;
+-- (el admin sigue pudiendo corregir a mano)
+grant update on public.subscriptions, public.payments to authenticated;
+
+-- 2) Más datos en suscripciones y pagos
+alter table public.subscriptions add column if not exists provider text;
+alter table public.subscriptions add column if not exists provider_subscription_id text;
+alter table public.subscriptions add column if not exists canceled_at timestamptz;
+create unique index if not exists subscriptions_provider_sub_uniq
+  on public.subscriptions(provider, provider_subscription_id) where provider_subscription_id is not null;
+
+alter table public.payments add column if not exists creator_id uuid references public.creators(id) on delete set null;
+alter table public.payments add column if not exists kind text not null default 'initial';
+alter table public.payments add column if not exists commission_usd numeric not null default 0;
+alter table public.payments add column if not exists creator_net_usd numeric not null default 0;
+alter table public.payments add column if not exists raw jsonb;
+create unique index if not exists payments_provider_ref_uniq
+  on public.payments(provider, provider_ref) where provider_ref is not null;
+alter table public.payments drop constraint if exists payments_status_check;
+alter table public.payments add constraint payments_status_check
+  check (status in ('pending','paid','failed','refunded','chargeback'));
+
+-- 3) Sesiones de pago (checkout). Las crea el servidor.
+create table if not exists public.checkout_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  plan_id uuid not null references public.plans(id) on delete cascade,
+  amount_usd numeric not null,
+  interval_days int not null default 30,
+  provider text not null,
+  status text not null default 'open' check (status in ('open','paid','failed','expired')),
+  provider_ref text,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+alter table public.checkout_sessions enable row level security;
+revoke all on public.checkout_sessions from anon, authenticated;
+grant select on public.checkout_sessions to authenticated;
+drop policy if exists "checkout_self_read" on public.checkout_sessions;
+create policy "checkout_self_read" on public.checkout_sessions for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- 4) Confirmación de edad (registro legal). Un proveedor como Veriff/Yoti
+--    se conecta después; aquí queda la autodeclaración con fecha e IP.
+create table if not exists public.age_confirmations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  method text not null default 'self_declared',
+  ip text,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+alter table public.age_confirmations enable row level security;
+revoke all on public.age_confirmations from anon, authenticated;
+grant select on public.age_confirmations to authenticated;
+drop policy if exists "age_admin_read" on public.age_confirmations;
+create policy "age_admin_read" on public.age_confirmations for select to authenticated
+  using (public.is_admin());
+
+-- 5) Telegram: chat del creador y accesos individuales
+alter table public.creators add column if not exists telegram_chat_id text;
+-- El chat id no es público (no está en la lista de columnas legibles).
+-- El dueño y el admin lo leen con creator_private().
+create or replace function public.creator_private(p_creator uuid)
+returns table (telegram_channel text, telegram_chat_id text)
+language sql stable security definer set search_path = public as $$
+  select c.telegram_channel, c.telegram_chat_id from public.creators c
+  where c.id = p_creator and (c.profile_id = auth.uid() or public.is_admin());
+$$;
+grant execute on function public.creator_private(uuid) to authenticated;
+
+create table if not exists public.access_grants (
+  id uuid primary key default gen_random_uuid(),
+  subscription_id uuid not null references public.subscriptions(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  invite_link text,
+  telegram_user_id text,
+  status text not null default 'active' check (status in ('active','revoked')),
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+create index if not exists access_grants_invite_idx on public.access_grants(invite_link);
+alter table public.access_grants enable row level security;
+revoke all on public.access_grants from anon, authenticated;
+grant select on public.access_grants to authenticated;
+drop policy if exists "grants_self_read" on public.access_grants;
+create policy "grants_self_read" on public.access_grants for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- 6) Pagos a creadores (payouts)
+create table if not exists public.payouts (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  amount_usd numeric not null check (amount_usd > 0),
+  method text,                       -- paxum / transferencia / cripto ...
+  reference text,
+  status text not null default 'paid' check (status in ('pending','paid','canceled')),
+  created_at timestamptz not null default now()
+);
+alter table public.payouts enable row level security;
+grant select on public.payouts to authenticated;
+grant insert, update on public.payouts to authenticated;
+drop policy if exists "payouts_owner_read" on public.payouts;
+create policy "payouts_owner_read" on public.payouts for select to authenticated
+  using (exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()));
+drop policy if exists "payouts_admin_all" on public.payouts;
+create policy "payouts_admin_all" on public.payouts for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- 7) Saldos: ventas, comisión, neto, pagado y pendiente por creador
+create or replace function public.creator_balances(p_creator uuid default null)
+returns table (
+  creator_id uuid, display_name text, username text,
+  sales_count bigint, gross_usd numeric, commission_usd numeric,
+  net_usd numeric, paid_out_usd numeric, balance_usd numeric
+)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.display_name, c.username,
+    coalesce(p.cnt, 0),
+    coalesce(p.gross, 0), coalesce(p.comm, 0), coalesce(p.net, 0),
+    coalesce(o.paid, 0),
+    coalesce(p.net, 0) - coalesce(o.paid, 0)
+  from public.creators c
+  left join (
+    select creator_id,
+      count(*) filter (where status = 'paid') cnt,
+      sum(case when status = 'paid' then amount_usd else 0 end) gross,
+      sum(case when status = 'paid' then commission_usd
+               when status in ('refunded','chargeback') then 0 else 0 end) comm,
+      sum(case when status = 'paid' then creator_net_usd else 0 end) net
+    from public.payments group by creator_id
+  ) p on p.creator_id = c.id
+  left join (
+    select creator_id, sum(amount_usd) paid from public.payouts
+    where status = 'paid' group by creator_id
+  ) o on o.creator_id = c.id
+  where (p_creator is null or c.id = p_creator)
+    and (public.is_admin() or c.profile_id = auth.uid());
+$$;
+grant execute on function public.creator_balances(uuid) to authenticated;
+
+-- 8) El comprador puede apagar la renovación automática de SU suscripción
+create or replace function public.cancel_auto_renew(p_sub uuid)
+returns void language sql security definer set search_path = public as $$
+  update public.subscriptions
+     set auto_renew = false, canceled_at = now()
+   where id = p_sub and user_id = auth.uid();
+$$;
+grant execute on function public.cancel_auto_renew(uuid) to authenticated;

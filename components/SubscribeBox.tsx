@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { fetchCreatorChannel, telegramHref } from "@/lib/access";
+import { authHeader, fetchMyAccess } from "@/lib/access";
+import LocalPrice from "./LocalPrice";
 
 type Props = {
   creatorId: string;
@@ -15,43 +16,30 @@ type Props = {
   intervalDays: number;
 };
 
-type Sub = { id: string; status: string; ends_at: string };
+type Sub = { id: string; status: string; ends_at: string; auto_renew: boolean };
 
 function isActive(s: Sub | null): s is Sub {
   return !!s && s.status === "active" && new Date(s.ends_at).getTime() > Date.now();
 }
 
 function fmt(d: string) {
-  return new Date(d).toLocaleDateString("es-MX", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function SubscribeBox({
-  creatorId,
-  username,
-  planId,
-  planName,
-  priceUsd,
-  intervalDays,
-}: Props) {
+export default function SubscribeBox({ creatorId, username, planId, planName, priceUsd, intervalDays }: Props) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [sub, setSub] = useState<Sub | null>(null);
+  const [age, setAge] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [telegramChannel, setTelegramChannel] = useState<string | null>(null);
+  const [access, setAccess] = useState<{ link: string; personal: boolean } | null>(null);
 
   useEffect(() => {
     let on = true;
     (async () => {
-      if (!supabase) {
-        setChecking(false);
-        return;
-      }
+      if (!supabase) return setChecking(false);
       const { data } = await supabase.auth.getUser();
       const uid = data.user?.id ?? null;
       if (!on) return;
@@ -59,7 +47,7 @@ export default function SubscribeBox({
       if (uid) {
         const { data: s } = await supabase
           .from("subscriptions")
-          .select("id, status, ends_at")
+          .select("id, status, ends_at, auto_renew")
           .eq("user_id", uid)
           .eq("creator_id", creatorId)
           .maybeSingle();
@@ -77,9 +65,7 @@ export default function SubscribeBox({
   useEffect(() => {
     if (!active) return;
     let on = true;
-    fetchCreatorChannel(creatorId).then((ch) => {
-      if (on) setTelegramChannel(ch);
-    });
+    fetchMyAccess(creatorId).then((a) => on && setAccess(a));
     return () => {
       on = false;
     };
@@ -87,54 +73,22 @@ export default function SubscribeBox({
 
   async function subscribe() {
     if (!supabase) return;
-    if (!userId) {
-      router.push(`/login?next=/creador/${username}`);
-      return;
-    }
-    if (!planId) {
-      setMsg("Este creador aún no tiene un plan configurado.");
-      return;
-    }
+    if (!userId) return router.push(`/login?next=/creador/${username}`);
+    if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
+    if (!age) return setMsg("Confirma que eres mayor de 18 años para continuar.");
     setBusy(true);
     setMsg(null);
     try {
-      // Pago SIMULADO (demo). En la Fase 7, la activación la hará un webhook del
-      // procesador de pago (+18) con service_role, no el navegador.
-      const endsAt = new Date(Date.now() + intervalDays * 86400000).toISOString();
-      const { data: upserted, error: e1 } = await supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            user_id: userId,
-            creator_id: creatorId,
-            plan_id: planId,
-            status: "active",
-            started_at: new Date().toISOString(),
-            ends_at: endsAt,
-            auto_renew: true,
-          },
-          { onConflict: "user_id,creator_id" }
-        )
-        .select("id, status, ends_at")
-        .single();
-      if (e1) throw e1;
-      const s = upserted as Sub;
-
-      const { error: e2 } = await supabase.from("payments").insert({
-        subscription_id: s.id,
-        user_id: userId,
-        amount_usd: priceUsd,
-        currency: "USD",
-        provider: "demo",
-        status: "paid",
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeader()) },
+        body: JSON.stringify({ planId, ageConfirmed: true }),
       });
-      if (e2) throw e2;
-
-      setSub(s);
-      setMsg("¡Listo! Tu suscripción quedó activa (pago simulado).");
+      const j = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !j.url) throw new Error(j.error ?? "No se pudo iniciar el pago.");
+      window.location.href = j.url; // a la página de pago del procesador
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "No se pudo completar la suscripción.");
-    } finally {
+      setMsg(err instanceof Error ? err.message : "No se pudo iniciar el pago.");
       setBusy(false);
     }
   }
@@ -144,61 +98,51 @@ export default function SubscribeBox({
       <div className="plan-card">
         <div>
           <div className="plan-name">{planName}</div>
-          <div className="plan-sub">
-            Acceso privado · se renueva cada {intervalDays} días
-          </div>
+          <div className="plan-sub">Acceso privado · se renueva cada {intervalDays} días</div>
+          <LocalPrice usd={priceUsd} />
         </div>
         <div className="plan-right">
           <div className="plan-price">
             ${priceUsd}
-            <small>/mes</small>
+            <small> USD/mes</small>
           </div>
           {checking ? (
             <span className="button button-light">…</span>
           ) : active ? (
             <span className="sub-pill">✓ Suscrito</span>
           ) : (
-            <button
-              className="button button-primary"
-              onClick={subscribe}
-              disabled={busy}
-            >
-              {busy ? "Procesando…" : userId ? "Suscribirse" : "Entra para suscribirte"}{" "}
-              <span>↗</span>
+            <button className="button button-primary" onClick={subscribe} disabled={busy}>
+              {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <span>↗</span>
             </button>
           )}
         </div>
       </div>
 
+      {!active && !checking && userId && (
+        <label className="age-check">
+          <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
+          Confirmo que soy mayor de 18 años y acepto los{" "}
+          <Link href="/legal/terminos" target="_blank">Términos</Link> y la{" "}
+          <Link href="/legal/reembolsos" target="_blank">Política de reembolsos</Link>.
+        </label>
+      )}
+
       {active && (
         <div className="access-box">
           <div className="access-title">✓ Acceso activo</div>
-          <div className="access-sub">Vence el {fmt(sub.ends_at)}.</div>
-          {telegramChannel ? (
-            <a
-              className="button button-primary"
-              href={telegramHref(telegramChannel)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Abrir canal de Telegram ↗
+          <div className="access-sub">
+            {sub.auto_renew ? "Se renueva" : "Termina"} el {fmt(sub.ends_at)}.
+          </div>
+          {access ? (
+            <a className="button button-primary" href={access.link} target="_blank" rel="noreferrer">
+              {access.personal ? "Entrar con mi invitación de Telegram ↗" : "Abrir canal de Telegram ↗"}
             </a>
           ) : (
-            <div className="access-sub">
-              El creador aún no configuró su canal de Telegram. Te avisaremos en cuanto
-              esté listo.
-            </div>
+            <div className="access-sub">El creador aún está configurando su canal privado.</div>
           )}
           <Link className="under-link" href="/panel">
             Ver mis suscripciones ↗
           </Link>
-        </div>
-      )}
-
-      {!active && !checking && (
-        <div className="profile-note">
-          Pago <b>simulado</b> por ahora (demo). El cobro real en moneda local y la
-          verificación de edad se conectan en la Fase 7.
         </div>
       )}
 

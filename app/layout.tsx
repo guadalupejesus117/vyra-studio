@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@/styles.css";
+import Link from "next/link";
+import AgeGate from "@/components/AgeGate";
 
 export const metadata: Metadata = {
   title: "VYRA STUDIO — Your Vision. Our Production.",
@@ -32,7 +34,17 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="legal-bar">
+          <span>© 2026 VYRA STUDIO · +18</span>
+          <Link href="/legal/terminos">Términos</Link>
+          <Link href="/legal/privacidad">Privacidad</Link>
+          <Link href="/legal/reembolsos">Reembolsos</Link>
+          <Link href="/legal/contenido">Contenido y 2257</Link>
+        </footer>
+        <AgeGate />
+      </body>
     </html>
   );
 }

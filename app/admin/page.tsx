@@ -16,7 +16,19 @@ import {
 // Panel de administración de VYRA. La pantalla se oculta a quien no es admin,
 // pero la protección real está en la base de datos (RLS con is_admin()).
 
-type Tab = "resumen" | "creadores" | "solicitudes" | "servicios" | "usuarios" | "ventas";
+type Tab = "resumen" | "creadores" | "solicitudes" | "servicios" | "usuarios" | "ventas" | "payouts";
+
+type BalanceRow = {
+  creator_id: string;
+  display_name: string;
+  username: string;
+  sales_count: number;
+  gross_usd: number;
+  commission_usd: number;
+  net_usd: number;
+  paid_out_usd: number;
+  balance_usd: number;
+};
 
 type ProfileRow = { id: string; email: string | null; public_name: string | null; role: string };
 type CreatorRow = {
@@ -54,6 +66,8 @@ type PaymentRow = {
   amount_usd: number;
   status: string;
   provider: string | null;
+  kind: string;
+  commission_usd: number;
   created_at: string;
   subscriptions: { creators: { display_name: string; commission: number } | null } | null;
 };
@@ -77,13 +91,14 @@ export default function AdminPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [subs, setSubs] = useState<SubRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [balances, setBalances] = useState<BalanceRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase) return;
     const sb = supabase;
-    const [p, c, r, s, su, pa] = await Promise.all([
+    const [p, c, r, s, su, pa, ba] = await Promise.all([
       sb.from("profiles").select("id, email, public_name, role").order("email"),
       sb
         .from("creators")
@@ -100,10 +115,11 @@ export default function AdminPage() {
         .order("ends_at", { ascending: false }),
       sb
         .from("payments")
-        .select("id, amount_usd, status, provider, created_at, subscriptions(creators(display_name, commission))")
+        .select("id, amount_usd, status, provider, kind, commission_usd, created_at, subscriptions(creators(display_name, commission))")
         .order("created_at", { ascending: false }),
+      sb.rpc("creator_balances", { p_creator: null }),
     ]);
-    const firstError = [p, c, r, s, su, pa].find((x) => x.error)?.error;
+    const firstError = [p, c, r, s, su, pa, ba].find((x) => x.error)?.error;
     if (firstError) setFlash({ ok: false, text: `Error al cargar: ${firstError.message}` });
     setProfiles((p.data as ProfileRow[]) ?? []);
     setCreators((c.data as CreatorRow[]) ?? []);
@@ -111,6 +127,7 @@ export default function AdminPage() {
     setServices((s.data as Service[]) ?? []);
     setSubs((su.data as unknown as SubRow[]) ?? []);
     setPayments((pa.data as unknown as PaymentRow[]) ?? []);
+    setBalances((ba.data as BalanceRow[]) ?? []);
     setLoaded(true);
   }, []);
 
@@ -165,10 +182,8 @@ export default function AdminPage() {
   const activeSubs = subs.filter((s) => s.status === "active" && new Date(s.ends_at).getTime() > now);
   const paid = payments.filter((p) => p.status === "paid");
   const revenue = paid.reduce((a, p) => a + Number(p.amount_usd), 0);
-  const commission = paid.reduce(
-    (a, p) => a + Number(p.amount_usd) * Number(p.subscriptions?.creators?.commission ?? 0.15),
-    0
-  );
+  const commission = paid.reduce((a, p) => a + Number(p.commission_usd ?? 0), 0);
+  const owed = balances.reduce((a, b) => a + Math.max(0, Number(b.balance_usd)), 0);
   const pendingCreators = creators.filter((c) => c.status === "pending");
   const openRequests = requests.filter((r) => r.status === "pending" || r.status === "in_progress");
 
@@ -179,6 +194,7 @@ export default function AdminPage() {
     { key: "servicios", label: "Servicios y precios" },
     { key: "usuarios", label: "Usuarios" },
     { key: "ventas", label: "Suscripciones y pagos" },
+    { key: "payouts", label: "Pagos a creadores" },
   ];
 
   return (
@@ -213,11 +229,13 @@ export default function AdminPage() {
               <Stat n={creators.filter((c) => c.status === "active").length} label="Creadores activos" />
               <Stat n={pendingCreators.length} label="Creadores por aprobar" />
               <Stat n={activeSubs.length} label="Suscripciones activas" />
-              <Stat n={`$${revenue.toFixed(2)}`} label="Ventas (pagos simulados)" />
-              <Stat n={`$${commission.toFixed(2)}`} label="Comisión VYRA estimada" />
+              <Stat n={`$${revenue.toFixed(2)}`} label="Ventas cobradas" />
+              <Stat n={`$${commission.toFixed(2)}`} label="Comisión VYRA" />
+              <Stat n={`$${owed.toFixed(2)}`} label="Por pagar a creadores" />
               <Stat n={openRequests.length} label="Solicitudes abiertas" />
             </div>
             <InviteForm onDone={(m) => { setFlash(m); load(); }} />
+            <TelegramConnect onDone={setFlash} />
           </>
         )}
 
@@ -417,7 +435,9 @@ export default function AdminPage() {
                   <tr>
                     <th>Fecha</th>
                     <th>Creador</th>
+                    <th>Tipo</th>
                     <th>Monto</th>
+                    <th>Comisión</th>
                     <th>Procesador</th>
                     <th>Estado</th>
                   </tr>
@@ -427,8 +447,10 @@ export default function AdminPage() {
                     <tr key={p.id}>
                       <td>{d(p.created_at)}</td>
                       <td>{p.subscriptions?.creators?.display_name ?? "—"}</td>
+                      <td>{p.kind === "renewal" ? "Renovación" : "Alta"}</td>
                       <td>${Number(p.amount_usd).toFixed(2)}</td>
-                      <td>{p.provider === "demo" ? "Simulado" : p.provider ?? "—"}</td>
+                      <td>${Number(p.commission_usd ?? 0).toFixed(2)}</td>
+                      <td>{p.provider === "demo" ? "Simulado (antiguo)" : p.provider === "sandbox" ? "Prueba" : p.provider ?? "—"}</td>
                       <td>{p.status}</td>
                     </tr>
                   ))}
@@ -437,7 +459,116 @@ export default function AdminPage() {
             </div>
           </>
         )}
+        {loaded && tab === "payouts" && (
+          <div className="admin-scroll">
+            <p className="ce-intro">
+              Saldo = ventas cobradas − comisión de VYRA − lo ya pagado. Cuando le envíes dinero a
+              un creador (Paxum, transferencia, cripto…), regístralo aquí.
+            </p>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Creador</th>
+                  <th>Cobros</th>
+                  <th>Ventas</th>
+                  <th>Comisión</th>
+                  <th>Neto</th>
+                  <th>Pagado</th>
+                  <th>Saldo</th>
+                  <th>Registrar pago</th>
+                </tr>
+              </thead>
+              <tbody>
+                {balances
+                  .filter((b) => Number(b.gross_usd) > 0 || Number(b.paid_out_usd) > 0)
+                  .map((b) => (
+                    <tr key={b.creator_id}>
+                      <td><b>{b.display_name}</b></td>
+                      <td>{b.sales_count}</td>
+                      <td>${Number(b.gross_usd).toFixed(2)}</td>
+                      <td>${Number(b.commission_usd).toFixed(2)}</td>
+                      <td>${Number(b.net_usd).toFixed(2)}</td>
+                      <td>${Number(b.paid_out_usd).toFixed(2)}</td>
+                      <td><b>${Number(b.balance_usd).toFixed(2)}</b></td>
+                      <td>
+                        <PayoutForm
+                          suggested={Math.max(0, Number(b.balance_usd))}
+                          onSave={(v) =>
+                            run("Pago a creador", () =>
+                              sb.from("payouts").insert({ creator_id: b.creator_id, ...v })
+                            )
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+            {balances.every((b) => Number(b.gross_usd) === 0) && (
+              <div className="panel-empty">Aún no hay ventas cobradas.</div>
+            )}
+          </div>
+        )}
       </main>
+    </>
+  );
+}
+
+function PayoutForm({
+  suggested,
+  onSave,
+}: {
+  suggested: number;
+  onSave: (v: { amount_usd: number; method: string | null; reference: string | null }) => void;
+}) {
+  const [amount, setAmount] = useState(suggested ? suggested.toFixed(2) : "");
+  const [method, setMethod] = useState("Paxum");
+  const [ref, setRef] = useState("");
+  return (
+    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+      <input className="auth-input" style={{ width: 80 }} type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input className="auth-input" style={{ width: 90 }} value={method} onChange={(e) => setMethod(e.target.value)} />
+      <input className="auth-input" style={{ width: 90 }} placeholder="Referencia" value={ref} onChange={(e) => setRef(e.target.value)} />
+      <button
+        className="mini-btn"
+        onClick={() => {
+          const n = Number(amount);
+          if (n > 0) onSave({ amount_usd: n, method: method.trim() || null, reference: ref.trim() || null });
+        }}
+      >
+        Registrar
+      </button>
+    </span>
+  );
+}
+
+function TelegramConnect({ onDone }: { onDone: (m: { ok: boolean; text: string }) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <h3 className="panel-section-title">Bot de Telegram</h3>
+      <p className="ce-intro">
+        Conecta el bot una vez (después de poner TELEGRAM_BOT_TOKEN en el servidor). Así se
+        crean invitaciones de un solo uso y se saca a quien deja de pagar.
+      </p>
+      <button
+        className="button button-light"
+        disabled={busy}
+        onClick={async () => {
+          if (!supabase) return;
+          setBusy(true);
+          const { data } = await supabase.auth.getSession();
+          const res = await fetch("/api/admin/telegram", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+          });
+          const j = (await res.json().catch(() => ({}))) as { bot?: string; error?: string };
+          setBusy(false);
+          onDone(res.ok ? { ok: true, text: `Bot @${j.bot} conectado.` } : { ok: false, text: j.error ?? "Error" });
+        }}
+      >
+        {busy ? "Conectando…" : "Conectar bot de Telegram"} <span>↗</span>
+      </button>
     </>
   );
 }
