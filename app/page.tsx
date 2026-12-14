@@ -107,6 +107,10 @@ export default function Home() {
           <a href="#studio">Studio</a>
           <a href="#management">Management</a>
           <a href="#about">Nosotros</a>
+          <Link href="/servicios">Servicios</Link>
+          <span className="nav-mobile-only">
+            <Link href="/login">Iniciar sesión</Link>
+          </span>
         </nav>
         <div className="header-actions">
           <Link className="login-link" href="/login">

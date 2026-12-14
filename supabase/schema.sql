@@ -225,3 +225,212 @@ insert into public.plans (creator_id, name, price_usd, interval_days)
 select c.id, 'Suscripción mensual', 5, 30
 from public.creators c
 where not exists (select 1 from public.plans p where p.creator_id = c.id);
+
+-- ============================================================
+-- Fase 5: seguridad, panel de administración y servicios
+-- (Seguro de re-ejecutar. Pega TODO el archivo otra vez en el SQL Editor.)
+-- ============================================================
+
+-- Columnas que el código necesita aunque la tabla profiles ya existiera antes.
+alter table public.profiles add column if not exists role text not null default 'user';
+alter table public.profiles add column if not exists is_adult_verified boolean not null default false;
+
+-- ¿El usuario actual es admin? (security definer: evita recursión con RLS)
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- "Privilegiado" = admin, service_role (servidor) o el SQL Editor (sin JWT).
+create or replace function public.is_privileged()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(auth.role(), '') not in ('authenticated', 'anon') or public.is_admin();
+$$;
+
+-- ---------- ARREGLO DE SEGURIDAD: nadie se puede poner role='admin' ----------
+-- Antes, profiles_self_update permitía cambiar cualquier columna (incluida role).
+create or replace function public.protect_profile_columns()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.role := 'user';
+    new.is_adult_verified := false;
+  else
+    new.role := old.role;
+    new.is_adult_verified := old.is_adult_verified;
+    new.id := old.id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_profile_columns on public.profiles;
+create trigger protect_profile_columns
+  before insert or update on public.profiles
+  for each row execute function public.protect_profile_columns();
+
+drop policy if exists "profiles_self_update" on public.profiles;
+create policy "profiles_self_update" on public.profiles
+  for update using (auth.uid() = id) with check (auth.uid() = id);
+
+-- ---------- Creadores: el dueño NO puede auto-aprobarse ni verificarse ----------
+-- Los creadores nuevos quedan "pending" hasta que el admin los apruebe.
+alter table public.creators alter column status set default 'pending';
+
+create or replace function public.protect_creator_columns()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.status := 'pending';
+    new.is_verified := false;
+    new.subscribers := 0;
+    new.commission := 0.15;
+  else
+    new.status := old.status;
+    new.is_verified := old.is_verified;
+    new.subscribers := old.subscribers;
+    new.commission := old.commission;
+    new.profile_id := old.profile_id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_creator_columns on public.creators;
+create trigger protect_creator_columns
+  before insert or update on public.creators
+  for each row execute function public.protect_creator_columns();
+
+-- El canal privado de Telegram ya NO es público: solo se entrega con
+-- creator_channel() a quien tiene suscripción activa, al dueño o al admin.
+revoke select on public.creators from anon, authenticated;
+grant select (id, profile_id, username, display_name, bio, category, avatar_char,
+              is_verified, subscribers, commission, status, created_at, avatar_url)
+  on public.creators to anon, authenticated;
+
+create or replace function public.creator_channel(p_creator uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select c.telegram_channel
+  from public.creators c
+  where c.id = p_creator
+    and (
+      c.profile_id = auth.uid()
+      or public.is_admin()
+      or exists (
+        select 1 from public.subscriptions s
+        where s.creator_id = c.id and s.user_id = auth.uid()
+          and s.status = 'active' and s.ends_at > now()
+      )
+    );
+$$;
+grant execute on function public.creator_channel(uuid) to authenticated;
+
+-- ---------- Admin: ve y gestiona todo ----------
+drop policy if exists "profiles_admin_all" on public.profiles;
+create policy "profiles_admin_all" on public.profiles for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "creators_admin_all" on public.creators;
+create policy "creators_admin_all" on public.creators for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "plans_admin_all" on public.plans;
+create policy "plans_admin_all" on public.plans for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "subs_admin_all" on public.subscriptions;
+create policy "subs_admin_all" on public.subscriptions for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "payments_admin_all" on public.payments;
+create policy "payments_admin_all" on public.payments for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+grant update, delete on public.profiles, public.creators, public.subscriptions, public.payments to authenticated;
+
+-- ---------- Servicios de la agencia (Platform / Studio / Management) ----------
+create table if not exists public.services (
+  id uuid primary key default gen_random_uuid(),
+  area text not null check (area in ('platform','studio','management')),
+  name text not null,
+  description text,
+  price_usd numeric,                 -- null = "a cotizar"
+  is_active boolean not null default true,
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists services_area_name_uniq on public.services(area, name);
+alter table public.services enable row level security;
+grant select on public.services to anon, authenticated;
+grant insert, update, delete on public.services to authenticated;
+
+drop policy if exists "services_public_read" on public.services;
+create policy "services_public_read" on public.services for select using (is_active = true);
+drop policy if exists "services_admin_all" on public.services;
+create policy "services_admin_all" on public.services for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- Solicitudes de servicio de los creadores ----------
+create table if not exists public.service_requests (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.creators(id) on delete cascade,
+  requested_by uuid not null references public.profiles(id) on delete cascade,
+  service_id uuid references public.services(id) on delete set null,
+  details text,
+  status text not null default 'pending'
+    check (status in ('pending','in_progress','done','canceled')),
+  quoted_price_usd numeric,
+  admin_note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.service_requests enable row level security;
+grant select, insert, update on public.service_requests to authenticated;
+
+-- El creador ve y crea SOLO las solicitudes de su propio perfil de creador.
+drop policy if exists "requests_owner_read" on public.service_requests;
+create policy "requests_owner_read" on public.service_requests for select to authenticated
+  using (requested_by = auth.uid());
+drop policy if exists "requests_owner_insert" on public.service_requests;
+create policy "requests_owner_insert" on public.service_requests for insert to authenticated
+  with check (
+    requested_by = auth.uid()
+    and exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid())
+  );
+drop policy if exists "requests_admin_all" on public.service_requests;
+create policy "requests_admin_all" on public.service_requests for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.protect_request_columns()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.updated_at := now();
+  if public.is_privileged() then
+    return new;
+  end if;
+  new.status := 'pending';
+  new.quoted_price_usd := null;
+  new.admin_note := null;
+  return new;
+end;
+$$;
+drop trigger if exists protect_request_columns on public.service_requests;
+create trigger protect_request_columns
+  before insert or update on public.service_requests
+  for each row execute function public.protect_request_columns();
+
+insert into public.services (area, name, description, price_usd, sort) values
+  ('platform',   'Página pública premium',      'Diseño personalizado de tu página de creador.',          49,  1),
+  ('platform',   'Configuración de Telegram',    'Creamos y conectamos tu canal privado de suscriptores.', 29,  2),
+  ('studio',     'Edición de video (por pieza)', 'Edición profesional de reels, clips o videos largos.',   35,  3),
+  ('studio',     'Sesión de fotos / producción', 'Planeación y producción de contenido.',                  null, 4),
+  ('management', 'Gestión mensual de perfil',    'Publicación, respuestas y estrategia cada mes.',         null, 5),
+  ('management', 'Estrategia de crecimiento',    'Plan de contenido y promoción a 30 días.',               99,  6)
+on conflict (area, name) do nothing;
+
+-- ============================================================
+-- HAZTE ADMIN (una sola vez). Cambia el correo por el tuyo y ejecuta
+-- SOLO esta línea en el SQL Editor después de registrarte en la web:
+--   update public.profiles set role = 'admin' where email = 'TU-CORREO@ejemplo.com';
+-- ============================================================

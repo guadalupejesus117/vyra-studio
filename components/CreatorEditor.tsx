@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchCreatorChannel } from "@/lib/access";
 
 type Loaded = {
   id: string;
@@ -10,7 +11,6 @@ type Loaded = {
   display_name: string;
   category: string | null;
   bio: string | null;
-  telegram_channel: string | null;
   avatar_url: string | null;
   status: string;
   plans: { id: string; price_usd: number }[] | null;
@@ -31,7 +31,7 @@ export default function CreatorEditor() {
 
   const [creatorId, setCreatorId] = useState<string | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
-  const [status, setStatus] = useState<string>("active");
+  const [status, setStatus] = useState<string>("pending");
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -63,7 +63,7 @@ export default function CreatorEditor() {
         const { data: c } = await supabase
           .from("creators")
           .select(
-            "id, username, display_name, category, bio, telegram_channel, avatar_url, status, plans(id, price_usd)"
+            "id, username, display_name, category, bio, avatar_url, status, plans(id, price_usd)"
           )
           .eq("profile_id", uid)
           .maybeSingle();
@@ -74,7 +74,7 @@ export default function CreatorEditor() {
           setDisplayName(row.display_name ?? "");
           setCategory(row.category ?? "");
           setBio(row.bio ?? "");
-          setTelegram(row.telegram_channel ?? "");
+          setTelegram((await fetchCreatorChannel(row.id)) ?? "");
           setAvatarUrl(row.avatar_url ?? null);
           setStatus(row.status ?? "active");
           const p = row.plans?.[0];
@@ -160,7 +160,7 @@ export default function CreatorEditor() {
         if (error) throw error;
         cid = (ins as { id: string }).id;
         setCreatorId(cid);
-        setStatus((ins as { status: string }).status ?? "active");
+        setStatus((ins as { status: string }).status ?? "pending");
       }
 
       // 3) Crear o actualizar el plan mensual
@@ -190,7 +190,12 @@ export default function CreatorEditor() {
       setFile(null);
       setPreview(null);
       if (fileRef.current) fileRef.current.value = "";
-      setMsg({ ok: true, text: "¡Guardado! Tu perfil de creador está publicado." });
+      setMsg({
+        ok: true,
+        text: creatorId
+          ? "¡Cambios guardados!"
+          : "¡Listo! Tu perfil quedó enviado a revisión. Aparecerá en el catálogo cuando VYRA lo apruebe.",
+      });
     } catch (err) {
       const raw = err instanceof Error ? err.message : "No se pudo guardar.";
       const text = /duplicate|unique|23505/i.test(raw)
@@ -298,15 +303,22 @@ export default function CreatorEditor() {
           {busy ? "Guardando…" : creatorId ? "Guardar cambios" : "Publicar mi perfil"}{" "}
           <span>↗</span>
         </button>
-        {creatorId && username && (
+        {creatorId && username && status === "active" && (
           <Link className="button button-light" href={`/creador/${username}`}>
             Ver mi perfil ↗
           </Link>
         )}
       </div>
 
-      {creatorId && status !== "active" && (
-        <div className="ce-hint">Estado: {status} (en revisión).</div>
+      {creatorId && status === "pending" && (
+        <div className="ce-hint">
+          Estado: <b>en revisión</b>. VYRA aprobará tu perfil para que aparezca en el catálogo.
+        </div>
+      )}
+      {creatorId && status === "suspended" && (
+        <div className="ce-hint">
+          Estado: <b>suspendido</b>. Tu página no es visible. Escríbenos para revisarlo.
+        </div>
       )}
       {msg && <div className={msg.ok ? "auth-msg ce-ok" : "auth-msg"}>{msg.text}</div>}
     </form>

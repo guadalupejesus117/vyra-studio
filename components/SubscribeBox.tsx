@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchCreatorChannel, telegramHref } from "@/lib/access";
 
 type Props = {
   creatorId: string;
@@ -12,7 +13,6 @@ type Props = {
   planName: string;
   priceUsd: number;
   intervalDays: number;
-  telegramChannel: string | null;
 };
 
 type Sub = { id: string; status: string; ends_at: string };
@@ -29,11 +29,6 @@ function fmt(d: string) {
   });
 }
 
-function telegramHref(ch: string) {
-  if (ch.startsWith("http")) return ch;
-  return `https://t.me/${ch.replace(/^@/, "")}`;
-}
-
 export default function SubscribeBox({
   creatorId,
   username,
@@ -41,7 +36,6 @@ export default function SubscribeBox({
   planName,
   priceUsd,
   intervalDays,
-  telegramChannel,
 }: Props) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
@@ -49,6 +43,7 @@ export default function SubscribeBox({
   const [sub, setSub] = useState<Sub | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [telegramChannel, setTelegramChannel] = useState<string | null>(null);
 
   useEffect(() => {
     let on = true;
@@ -76,6 +71,19 @@ export default function SubscribeBox({
       on = false;
     };
   }, [creatorId]);
+
+  const active = isActive(sub);
+
+  useEffect(() => {
+    if (!active) return;
+    let on = true;
+    fetchCreatorChannel(creatorId).then((ch) => {
+      if (on) setTelegramChannel(ch);
+    });
+    return () => {
+      on = false;
+    };
+  }, [active, creatorId]);
 
   async function subscribe() {
     if (!supabase) return;
@@ -131,8 +139,6 @@ export default function SubscribeBox({
     }
   }
 
-  const active = isActive(sub);
-
   return (
     <>
       <div className="plan-card">
@@ -179,8 +185,8 @@ export default function SubscribeBox({
             </a>
           ) : (
             <div className="access-sub">
-              El creador aún no configuró su canal de Telegram. La entrega automática
-              por Telegram se conecta en la Fase 6.
+              El creador aún no configuró su canal de Telegram. Te avisaremos en cuanto
+              esté listo.
             </div>
           )}
           <Link className="under-link" href="/panel">

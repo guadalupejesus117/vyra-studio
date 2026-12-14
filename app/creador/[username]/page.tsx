@@ -50,7 +50,6 @@ export default async function CreatorPage({
           planName={plan?.name ?? "Suscripción mensual"}
           priceUsd={plan?.priceUsd ?? 5}
           intervalDays={plan?.intervalDays ?? 30}
-          telegramChannel={c.telegramChannel}
         />
       </main>
     </>

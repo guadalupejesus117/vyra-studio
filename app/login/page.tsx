@@ -14,6 +14,19 @@ export default function Login() {
   const [msg, setMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  async function forgot() {
+    setMsg(null);
+    if (!supabase) return;
+    if (!email) {
+      setMsg("Escribe tu correo arriba y vuelve a pulsar “¿Olvidaste tu contraseña?”.");
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/restablecer`,
+    });
+    setMsg(error ? error.message : "Te enviamos un correo para crear una contraseña nueva.");
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
@@ -24,12 +37,19 @@ export default function Login() {
     setLoading(true);
     try {
       if (mode === "up") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password: pw,
-          options: { data: { display_name: name } },
+          options: {
+            data: { display_name: name },
+            emailRedirectTo: `${window.location.origin}/panel`,
+          },
         });
         if (error) throw error;
+        if (data.session) {
+          router.push("/panel");
+          return;
+        }
         setMsg("Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -100,7 +120,21 @@ export default function Login() {
           </button>
         </form>
         {msg && <div className="auth-msg">{msg}</div>}
+        {mode === "up" && (
+          <p className="ce-hint" style={{ maxWidth: 420 }}>
+            Al registrarte confirmas que eres mayor de 18 años y aceptas los términos de
+            VYRA STUDIO.
+          </p>
+        )}
         <div className="auth-switch">
+          {mode === "in" && (
+            <>
+              <button type="button" onClick={forgot}>
+                ¿Olvidaste tu contraseña?
+              </button>
+              <br />
+            </>
+          )}
           {mode === "in" ? (
             <>
               ¿No tienes cuenta?{" "}

@@ -1,23 +1,31 @@
 # VYRA STUDIO
 
-Sitio institucional — primera versión visual.
+Plataforma/agencia para creadores: catálogo público, perfiles con suscripción
+mensual, panel del creador (perfil + solicitudes de Studio/Management) y panel
+de administración. Next.js 15 + Tailwind + Supabase (RLS).
 
-## Estado
-- Fase 1: landing page responsive (prototipo visual).
-- No incluye registro, autenticación, paneles, pagos ni integraciones reales.
-- Los perfiles y funcionalidades comerciales aún no están conectados a un backend.
-- El sitio no está publicado; este repositorio permanece privado.
+- **Ponerla en línea:** [DEPLOY.md](DEPLOY.md)
+- **Base de datos:** `supabase/schema.sql` (pegar entero en el SQL Editor)
+- **Plan completo:** [PLAN.md](PLAN.md)
 
-## Estructura
-- `index.html`: estructura y contenido.
-- `styles.css`: identidad visual responsive.
-- `script.js`: navegación móvil.
-- `assets/vyra-mark.svg`: marca vectorial.
+## Rutas
+| Ruta | Para qué |
+|---|---|
+| `/` | Portada |
+| `/explorar`, `/creador/[usuario]` | Catálogo y página pública del creador |
+| `/servicios` | Servicios de Platform / Studio / Management |
+| `/login`, `/restablecer` | Entrar, registrarse, recuperar contraseña |
+| `/panel` | Suscripciones, perfil de creador, solicitudes de servicio |
+| `/admin` | Panel de VYRA (solo rol admin) |
 
-## Ejecutar localmente
-Abre `index.html` en un navegador. Para desarrollo, también puedes usar cualquier servidor estático local.
+## Desarrollo local
+```bash
+cp .env.local.example .env.local   # rellena las llaves de Supabase
+npm install
+npm run dev
+```
+Sin llaves funciona en modo demo (creadores de ejemplo, sin login).
 
-## Identidad
-Morado, rosa y blanco; estética premium, tecnológica y editorial.
+Pagos: **simulados**. El cobro real +18 (CCBill/Segpay) requiere aprobación externa.
 
 © 2026 VYRA STUDIO.

@@ -5,17 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import CreatorEditor from "@/components/CreatorEditor";
+import ServiceRequests from "@/components/ServiceRequests";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
+import { fetchCreatorChannel, telegramHref } from "@/lib/access";
+import { useSession } from "@/lib/useSession";
 
 type SubRow = {
   id: string;
   status: string;
   ends_at: string;
-  creators: {
-    username: string;
-    display_name: string;
-    telegram_channel: string | null;
-  } | null;
+  creator_id: string;
+  creators: { username: string; display_name: string } | null;
   plans: { name: string; price_usd: number } | null;
 };
 
@@ -31,44 +31,41 @@ function fmt(d: string) {
   });
 }
 
-function telegramHref(ch: string) {
-  if (ch.startsWith("http")) return ch;
-  return `https://t.me/${ch.replace(/^@/, "")}`;
-}
-
 export default function Panel() {
   const router = useRouter();
-  const [email, setEmail] = useState<string | null>(null);
+  const session = useSession();
   const [subs, setSubs] = useState<SubRow[]>([]);
-  const [ready, setReady] = useState(false);
+  const [channels, setChannels] = useState<Record<string, string | null>>({});
+  const [loadingSubs, setLoadingSubs] = useState(true);
 
   useEffect(() => {
-    let mounted = true;
+    if (!session.ready) return;
+    const uid = session.userId;
+    if (!supabase || !uid) {
+      setLoadingSubs(false);
+      return;
+    }
+    const sb = supabase;
+    let on = true;
     (async () => {
-      if (!supabase) {
-        setReady(true);
-        return;
-      }
-      const { data } = await supabase.auth.getUser();
-      const uid = data.user?.id ?? null;
-      if (!mounted) return;
-      setEmail(data.user?.email ?? null);
-      if (uid) {
-        const { data: rows } = await supabase
-          .from("subscriptions")
-          .select(
-            "id, status, ends_at, creators(username, display_name, telegram_channel), plans(name, price_usd)"
-          )
-          .eq("user_id", uid)
-          .order("ends_at", { ascending: false });
-        if (mounted) setSubs((rows as unknown as SubRow[]) ?? []);
-      }
-      if (mounted) setReady(true);
+      const { data: rows } = await sb
+        .from("subscriptions")
+        .select("id, status, ends_at, creator_id, creators(username, display_name), plans(name, price_usd)")
+        .eq("user_id", uid)
+        .order("ends_at", { ascending: false });
+      const list = (rows as unknown as SubRow[]) ?? [];
+      if (!on) return;
+      setSubs(list);
+      setLoadingSubs(false);
+      const entries = await Promise.all(
+        list.filter(isActive).map(async (s) => [s.creator_id, await fetchCreatorChannel(s.creator_id)] as const)
+      );
+      if (on) setChannels(Object.fromEntries(entries));
     })();
     return () => {
-      mounted = false;
+      on = false;
     };
-  }, []);
+  }, [session.ready, session.userId]);
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
@@ -90,26 +87,35 @@ export default function Panel() {
           </div>
         )}
 
-        {ready && isSupabaseReady && !email && (
+        {session.ready && isSupabaseReady && !session.userId && (
           <p className="hero-lead">
             No has iniciado sesión.{" "}
-            <Link className="under-link" href="/login">
+            <Link className="under-link" href="/login?next=/panel">
               Inicia sesión ↗
             </Link>
           </p>
         )}
 
-        {email && (
+        {session.userId && (
           <>
             <p className="hero-lead">
-              Sesión activa: <b>{email}</b>
+              Sesión activa: <b>{session.email}</b>
             </p>
+
+            {session.role === "admin" && (
+              <div className="demo-banner">
+                Eres administrador.{" "}
+                <Link className="under-link" href="/admin">
+                  Abrir panel de administración ↗
+                </Link>
+              </div>
+            )}
 
             <h3 className="panel-section-title">Mis suscripciones</h3>
 
-            {!ready && <p className="hero-lead">Cargando…</p>}
+            {loadingSubs && <p className="hero-lead">Cargando…</p>}
 
-            {ready && subs.length === 0 && (
+            {!loadingSubs && subs.length === 0 && (
               <div className="panel-empty">
                 Aún no tienes suscripciones.{" "}
                 <Link className="under-link" href="/explorar">
@@ -124,7 +130,7 @@ export default function Panel() {
                   const active = isActive(s);
                   const name = s.creators?.display_name ?? "Creador";
                   const uname = s.creators?.username ?? "";
-                  const tg = s.creators?.telegram_channel ?? null;
+                  const tg = channels[s.creator_id] ?? null;
                   return (
                     <div className="sub-row" key={s.id}>
                       <div className="sub-main">
@@ -148,10 +154,7 @@ export default function Panel() {
                             Telegram ↗
                           </a>
                         ) : (
-                          <Link
-                            className="button button-light"
-                            href={`/creador/${uname}`}
-                          >
+                          <Link className="button button-light" href={`/creador/${uname}`}>
                             {active ? "Ver" : "Renovar"} ↗
                           </Link>
                         )}
@@ -164,10 +167,20 @@ export default function Panel() {
 
             <h3 className="panel-section-title">Mi perfil de creador</h3>
             <p className="ce-intro">
-              Crea tu página pública, pon tu precio y tu canal de Telegram.
-              Aparecerás en el catálogo de inmediato.
+              Crea tu página pública, pon tu precio y tu canal de Telegram. VYRA revisa
+              y aprueba tu perfil antes de que aparezca en el catálogo.
             </p>
             <CreatorEditor />
+
+            <h3 className="panel-section-title">Servicios de Studio y Management</h3>
+            <p className="ce-intro">
+              Pide edición, producción o gestión de tu perfil. Verás aquí la respuesta y
+              la cotización.{" "}
+              <Link className="under-link" href="/servicios">
+                Ver catálogo de servicios ↗
+              </Link>
+            </p>
+            <ServiceRequests userId={session.userId} />
 
             <button className="button button-light signout-btn" onClick={signOut}>
               Cerrar sesión
