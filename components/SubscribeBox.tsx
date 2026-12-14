@@ -3,60 +3,53 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import { getSupabase } from "@/lib/lazySupabase";
+import { authHeader, fetchMyAccess } from "@/lib/access";
+import LocalPrice from "./LocalPrice";
+import Icon from "@/components/Icon";
 
+type PlanOpt = { id: string; name: string; description: string | null; priceUsd: number; intervalDays: number };
+type Options = { card: { id: string; localCurrency: boolean } | null; crypto: { id: string } | null };
 type Props = {
   creatorId: string;
   username: string;
-  planId: string | null;
-  planName: string;
-  priceUsd: number;
-  intervalDays: number;
-  telegramChannel: string | null;
+  plans: PlanOpt[];
+  adult?: boolean;
+  options?: Options;
 };
 
-type Sub = { id: string; status: string; ends_at: string };
+function periodLabel(d: number) {
+  return d === 30 ? "/mes" : d === 90 ? "/3 meses" : d === 180 ? "/6 meses" : d === 365 ? "/año" : `/${d} días`;
+}
+
+type Sub = { id: string; status: string; ends_at: string; auto_renew: boolean; plan_id: string };
 
 function isActive(s: Sub | null): s is Sub {
   return !!s && s.status === "active" && new Date(s.ends_at).getTime() > Date.now();
 }
 
 function fmt(d: string) {
-  return new Date(d).toLocaleDateString("es-MX", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 }
 
-function telegramHref(ch: string) {
-  if (ch.startsWith("http")) return ch;
-  return `https://t.me/${ch.replace(/^@/, "")}`;
-}
-
-export default function SubscribeBox({
-  creatorId,
-  username,
-  planId,
-  planName,
-  priceUsd,
-  intervalDays,
-  telegramChannel,
-}: Props) {
+export default function SubscribeBox({ creatorId, username, plans, adult = false, options = { card: { id: "sandbox", localCurrency: false }, crypto: null } }: Props) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [sub, setSub] = useState<Sub | null>(null);
+  const [age, setAge] = useState(false);
+  const [method, setMethod] = useState<"card" | "crypto">(options.card ? "card" : "crypto");
+  const noMethods = !options.card && !options.crypto;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [access, setAccess] = useState<{ link: string; personal: boolean } | null>(null);
 
   useEffect(() => {
     let on = true;
     (async () => {
-      if (!supabase) {
-        setChecking(false);
-        return;
-      }
+      const supabase = await getSupabase();
+      if (!on) return;
+      if (!supabase) return setChecking(false);
       const { data } = await supabase.auth.getUser();
       const uid = data.user?.id ?? null;
       if (!on) return;
@@ -64,7 +57,7 @@ export default function SubscribeBox({
       if (uid) {
         const { data: s } = await supabase
           .from("subscriptions")
-          .select("id, status, ends_at")
+          .select("id, status, ends_at, auto_renew, plan_id")
           .eq("user_id", uid)
           .eq("creator_id", creatorId)
           .maybeSingle();
@@ -77,122 +70,127 @@ export default function SubscribeBox({
     };
   }, [creatorId]);
 
-  async function subscribe() {
-    if (!supabase) return;
-    if (!userId) {
-      router.push(`/login?next=/creador/${username}`);
-      return;
-    }
-    if (!planId) {
-      setMsg("Este creador aún no tiene un plan configurado.");
-      return;
-    }
+  const active = isActive(sub);
+
+  useEffect(() => {
+    if (!active) return;
+    let on = true;
+    fetchMyAccess(creatorId).then((a) => on && setAccess(a));
+    return () => {
+      on = false;
+    };
+  }, [active, creatorId]);
+
+  async function subscribe(planId: string | null) {
+    if (!(await getSupabase())) return;
+    if (!userId) return router.push(`/login?next=/creador/${username}`);
+    if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
+    if (!age) return setMsg(adult ? "Confirma que eres mayor de 18 años y aceptas los Términos." : "Acepta los Términos para continuar.");
     setBusy(true);
     setMsg(null);
     try {
-      // Pago SIMULADO (demo). En la Fase 7, la activación la hará un webhook del
-      // procesador de pago (+18) con service_role, no el navegador.
-      const endsAt = new Date(Date.now() + intervalDays * 86400000).toISOString();
-      const { data: upserted, error: e1 } = await supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            user_id: userId,
-            creator_id: creatorId,
-            plan_id: planId,
-            status: "active",
-            started_at: new Date().toISOString(),
-            ends_at: endsAt,
-            auto_renew: true,
-          },
-          { onConflict: "user_id,creator_id" }
-        )
-        .select("id, status, ends_at")
-        .single();
-      if (e1) throw e1;
-      const s = upserted as Sub;
-
-      const { error: e2 } = await supabase.from("payments").insert({
-        subscription_id: s.id,
-        user_id: userId,
-        amount_usd: priceUsd,
-        currency: "USD",
-        provider: "demo",
-        status: "paid",
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeader()) },
+        body: JSON.stringify({ planId, termsAccepted: true, ageConfirmed: adult, method }),
       });
-      if (e2) throw e2;
-
-      setSub(s);
-      setMsg("¡Listo! Tu suscripción quedó activa (pago simulado).");
+      const j = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !j.url) throw new Error(j.error ?? "No se pudo iniciar el pago.");
+      window.location.href = j.url; // a la página de pago del procesador
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "No se pudo completar la suscripción.");
-    } finally {
+      setMsg(err instanceof Error ? err.message : "No se pudo iniciar el pago.");
       setBusy(false);
     }
   }
 
-  const active = isActive(sub);
-
   return (
     <>
-      <div className="plan-card">
-        <div>
-          <div className="plan-name">{planName}</div>
-          <div className="plan-sub">
-            Acceso privado · se renueva cada {intervalDays} días
-          </div>
-        </div>
-        <div className="plan-right">
-          <div className="plan-price">
-            ${priceUsd}
-            <small>/mes</small>
-          </div>
-          {checking ? (
-            <span className="button button-light">…</span>
-          ) : active ? (
-            <span className="sub-pill">✓ Suscrito</span>
-          ) : (
-            <button
-              className="button button-primary"
-              onClick={subscribe}
-              disabled={busy}
-            >
-              {busy ? "Procesando…" : userId ? "Suscribirse" : "Entra para suscribirte"}{" "}
-              <span>↗</span>
+      {plans.length === 0 && <div className="panel-empty">Este creador aún no tiene planes.</div>}
+      {!active && !checking && plans.length > 0 && !noMethods && (
+        <div className="pay-methods" role="radiogroup" aria-label="Forma de pago">
+          {options.card && (
+            <button type="button" role="radio" aria-checked={method === "card"} className={`pay-method${method === "card" ? " on" : ""}`} onClick={() => setMethod("card")}>
+              <b>Tarjeta</b>
+              <small>{options.card.id === "sandbox" ? "Modo prueba: no se cobra" : options.card.localCurrency ? "Pagas en tu moneda" : "Tu banco convierte a tu moneda"}</small>
+            </button>
+          )}
+          {options.crypto && (
+            <button type="button" role="radio" aria-checked={method === "crypto"} className={`pay-method${method === "crypto" ? " on" : ""}`} onClick={() => setMethod("crypto")}>
+              <b>Cripto</b>
+              <small>USDT, BTC y más · pago por periodo</small>
             </button>
           )}
         </div>
+      )}
+      {!active && !checking && noMethods && plans.length > 0 && (
+        <div className="panel-empty">Los pagos para esta creadora se activan muy pronto.</div>
+      )}
+      {!active && !checking && !noMethods && (
+        <p className="pay-note">
+          {method === "crypto"
+            ? "Pagas el equivalente en cripto. Este pago cubre un periodo y no se renueva solo: cuando venza, vuelves a pagar."
+            : options.card?.localCurrency
+              ? "El precio está en dólares y se te cobra el equivalente en tu moneda. Se renueva solo; cancelas cuando quieras."
+              : "El precio está en dólares; si tu tarjeta es de otro país, tu banco lo convierte a tu moneda. Se renueva solo; cancelas cuando quieras."}
+        </p>
+      )}
+
+      <div className="plans-grid">
+        {plans.map((p) => (
+          <div className="plan-card" key={p.id}>
+            <div>
+              <div className="plan-name">{p.name}</div>
+              <div className="plan-sub">
+                {p.description || "Acceso privado"} · se renueva cada {p.intervalDays} días
+              </div>
+              <LocalPrice usd={p.priceUsd} />
+            </div>
+            <div className="plan-right">
+              <div className="plan-price">
+                ${p.priceUsd}
+                <small> USD{periodLabel(p.intervalDays)}</small>
+              </div>
+              {checking ? (
+                <span className="button button-light">…</span>
+              ) : active ? (
+                sub?.plan_id === p.id ? <span className="sub-pill"><Icon name="check" size={13} /> Tu plan</span> : null
+              ) : (
+                <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy || noMethods}>
+                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <Icon name="arrow" />
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
+
+      {!active && !checking && userId && (
+        <label className="age-check">
+          <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
+          <span>
+            {adult ? "Confirmo que soy mayor de 18 años y acepto los " : "Acepto los "}
+            <Link href="/legal/terminos" target="_blank">Términos</Link> y la{" "}
+            <Link href="/legal/reembolsos" target="_blank">Política de reembolsos</Link>.
+          </span>
+        </label>
+      )}
 
       {active && (
         <div className="access-box">
-          <div className="access-title">✓ Acceso activo</div>
-          <div className="access-sub">Vence el {fmt(sub.ends_at)}.</div>
-          {telegramChannel ? (
-            <a
-              className="button button-primary"
-              href={telegramHref(telegramChannel)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Abrir canal de Telegram ↗
+          <div className="access-title"><Icon name="check" /> Acceso activo</div>
+          <div className="access-sub">
+            {sub.auto_renew ? "Se renueva" : "Termina"} el {fmt(sub.ends_at)}.
+          </div>
+          {access ? (
+            <a className="button button-primary" href={access.link} target="_blank" rel="noreferrer">
+              {access.personal ? "Entrar con mi invitación de Telegram" : "Abrir canal de Telegram"} <Icon name="arrow" />
             </a>
           ) : (
-            <div className="access-sub">
-              El creador aún no configuró su canal de Telegram. La entrega automática
-              por Telegram se conecta en la Fase 6.
-            </div>
+            <div className="access-sub">El creador aún está configurando su canal privado.</div>
           )}
           <Link className="under-link" href="/panel">
-            Ver mis suscripciones ↗
+            Ver mis suscripciones <Icon name="arrow" />
           </Link>
-        </div>
-      )}
-
-      {!active && !checking && (
-        <div className="profile-note">
-          Pago <b>simulado</b> por ahora (demo). El cobro real en moneda local y la
-          verificación de edad se conectan en la Fase 7.
         </div>
       )}
 

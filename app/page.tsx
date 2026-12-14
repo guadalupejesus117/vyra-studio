@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import Showcase from "@/components/Showcase";
+import LazyScene from "@/components/LazyScene";
+import Icon from "@/components/Icon";
 
 export default function Home() {
   useEffect(() => {
@@ -103,17 +106,20 @@ export default function Home() {
           <span />
         </button>
         <nav className="main-nav" aria-label="Navegación principal">
-          <a href="#platform">Platform</a>
-          <a href="#studio">Studio</a>
-          <a href="#management">Management</a>
-          <a href="#about">Nosotros</a>
+          <a href="#servicios">Servicios</a>
+                              <a href="#trabajo">Trabajo</a>
+          <a href="#proceso">Cómo trabajamos</a>
+          <Link href="/creadoras">Para creadoras</Link>
+          <span className="nav-mobile-only">
+            <Link href="/login">Iniciar sesión</Link>
+          </span>
         </nav>
         <div className="header-actions">
           <Link className="login-link" href="/login">
             Iniciar sesión
           </Link>
           <a className="button button-small button-light" href="#contacto">
-            Hablemos <span>↗</span>
+            Hablemos <Icon name="arrow" />
           </a>
         </div>
       </header>
@@ -122,36 +128,29 @@ export default function Home() {
         <section className="hero section-wrap" id="inicio">
           <div className="hero-copy">
             <div className="eyebrow">
-              <span className="eyebrow-dot" /> DIGITAL BUSINESS, REIMAGINED
+              <span className="eyebrow-dot" /> AGENCIA PARA CREADORAS DE CONTENIDO
             </div>
             <h1>
-              Tu visión.
+              Tú creas.
               <br />
-              <span className="gradient-text">Nuestro universo.</span>
+              <span className="gradient-text">Nosotros te hacemos crecer.</span>
             </h1>
             <p className="hero-lead">
-              Construimos herramientas, contenido y experiencias digitales para que
-              tu marca avance con intención.
+              Edición de video, manejo de redes, estrategia de crecimiento y tu propia
+              página de suscripciones con cobro en cualquier país. Todo en un solo equipo.
             </p>
             <div className="hero-actions">
-              <Link className="button button-primary" href="/explorar">
-                Explorar VYRA <span>↗</span>
+              <Link className="button button-primary" href="/creadoras">
+                Quiero trabajar con VYRA <Icon name="arrow" />
               </Link>
-              <a className="text-link" href="#studio">
-                Conoce lo que hacemos <span>↓</span>
+              <a className="text-link" href="#trabajo">
+                Ver nuestro trabajo <Icon name="down" />
               </a>
             </div>
-            <div className="hero-proof">
-              <div className="proof-avatars">
-                <i>V</i>
-                <i>S</i>
-                <i>+</i>
-              </div>
-              <span>
-                Una nueva forma de trabajar
-                <br />
-                <b>en el mundo digital.</b>
-              </span>
+            <div className="hero-stats">
+              <div><b>3 en 1</b><small>EDICIÓN · REDES · VENTAS</small></div>
+              <div><b>+135</b><small>MONEDAS ACEPTADAS</small></div>
+              <div><b>1 panel</b><small>TODO EN UN LUGAR</small></div>
             </div>
           </div>
 
@@ -160,6 +159,7 @@ export default function Home() {
             aria-label="Demostración interactiva de la app VYRA en un teléfono 3D"
           >
             <div className="phone-aura" />
+            <LazyScene />
             <div className="orbit orbit-a" />
             <div className="orbit orbit-c" />
             <div className="phone3d-float">
@@ -191,8 +191,8 @@ export default function Home() {
                       <div className="ui-track">
                         <div className="ui-slide">
                           <div className="ui-topbar">
-                            <span className="ui-logo">✦ VYRA</span>
-                            <span className="ui-bell">◐</span>
+                            <span className="ui-logo">VYRA</span>
+                            <span className="ui-bell"><Icon name="dot" size={14} /></span>
                           </div>
                           <div className="ui-h">
                             Descubre
@@ -206,7 +206,7 @@ export default function Home() {
                                 <b>Luna Vega</b>
                                 <small>Creador · Premium</small>
                               </div>
-                              <span className="ui-verif">✓</span>
+                              <span className="ui-verif"><Icon name="check" size={10} /></span>
                             </div>
                             <div className="ui-plan">
                               <span>Suscripción · 1 mes</span>
@@ -219,7 +219,7 @@ export default function Home() {
                         <div className="ui-slide">
                           <div className="ui-topbar">
                             <span className="ui-logo">Pago seguro</span>
-                            <span className="ui-bell">🔒</span>
+                            <span className="ui-bell"><Icon name="lock" size={13} /></span>
                           </div>
                           <div className="ui-price">
                             $5.00<small>USD / mes</small>
@@ -232,7 +232,7 @@ export default function Home() {
                           </div>
                         </div>
                         <div className="ui-slide ui-center">
-                          <div className="ui-check">✓</div>
+                          <div className="ui-check"><Icon name="check" size={30} /></div>
                           <div className="ui-h2">¡Acceso activado!</div>
                           <div className="ui-sub">
                             Tu suscripción vence en 30 días
@@ -240,14 +240,14 @@ export default function Home() {
                         </div>
                         <div className="ui-slide">
                           <div className="ui-tg-head">
-                            <span className="ui-tg-ic">✈</span>
+                            <span className="ui-tg-ic"><Icon name="send" size={14} /></span>
                             <div>
                               <b>Canal privado</b>
                               <small>VYRA · Luna Vega</small>
                             </div>
                           </div>
                           <div className="ui-bubble">
-                            ¡Bienvenid@! 🎉 Tu acceso está activo por 30 días.
+                            Bienvenida. Tu acceso está activo por 30 días.
                           </div>
                           <div className="ui-btn ui-tg-btn">Unirse al canal</div>
                           <div className="ui-note">
@@ -256,8 +256,8 @@ export default function Home() {
                         </div>
                         <div className="ui-slide">
                           <div className="ui-topbar">
-                            <span className="ui-logo">✦ VYRA</span>
-                            <span className="ui-bell">◐</span>
+                            <span className="ui-logo">VYRA</span>
+                            <span className="ui-bell"><Icon name="dot" size={14} /></span>
                           </div>
                           <div className="ui-h">
                             Descubre
@@ -271,7 +271,7 @@ export default function Home() {
                                 <b>Luna Vega</b>
                                 <small>Creador · Premium</small>
                               </div>
-                              <span className="ui-verif">✓</span>
+                              <span className="ui-verif"><Icon name="check" size={10} /></span>
                             </div>
                             <div className="ui-plan">
                               <span>Suscripción · 1 mes</span>
@@ -296,24 +296,24 @@ export default function Home() {
               <i />
             </div>
             <div className="art-caption">
-              LIVE PRODUCT DEMO
+              ASÍ COMPRA UN FAN
               <br />
-              <b>SUSCRÍBETE · PAGA · TELEGRAM</b>
+              <b>ELIGE · PAGA · ENTRA AL CANAL</b>
             </div>
           </div>
 
           <div className="hero-bottom">
-            <span>01 / 03</span>
+            <span>VYRA STUDIO</span>
             <span className="scroll-line" />
-            <span>SCROLL TO EXPLORE</span>
+            <span>EDICIÓN · REDES · SUSCRIPCIONES</span>
             <span className="hero-bottom-right">
-              INDEPENDENT MINDS. LIMITLESS POSSIBILITIES.
+              MÉXICO · LATAM · ESPAÑA
             </span>
           </div>
         </section>
 
         <section className="intro section-wrap" id="about">
-          <div className="section-kicker">01 — THE VYRA APPROACH</div>
+          <div className="section-kicker">NOSOTROS</div>
           <div className="intro-grid">
             <h2>
               No solo hacemos
@@ -329,7 +329,7 @@ export default function Home() {
                 contenido y acompañamiento operativo.
               </p>
               <a className="under-link" href="#contacto">
-                Conversemos sobre tu proyecto <span>↗</span>
+                Conversemos sobre tu proyecto <Icon name="arrow" />
               </a>
             </div>
           </div>
@@ -338,11 +338,11 @@ export default function Home() {
         <section className="divisions section-wrap" id="platform">
           <div className="section-heading">
             <div>
-              <div className="section-kicker">02 — WHAT WE DO</div>
+              <div className="section-kicker">LO QUE HACEMOS</div>
               <h2>
-                Tres divisiones.
+                Tres áreas.
                 <br />
-                <span className="muted">Una misma visión.</span>
+                <span className="muted">Un solo equipo para ti.</span>
               </h2>
             </div>
             <p>
@@ -353,15 +353,15 @@ export default function Home() {
           <div className="division-grid">
             <article className="division-card platform-card">
               <div className="division-top">
-                <span>01 / PLATFORM</span>
-                <span className="division-symbol">✳</span>
+                <span>01 / PLATAFORMA</span>
+                <span className="division-symbol"><Icon name="grid" size={20} /></span>
               </div>
               <div className="abstract-window">
                 <div className="window-bar">
                   <i />
                   <i />
                   <i />
-                  <span>vyra.space</span>
+                  <span>vyra.studio/tu-nombre</span>
                 </div>
                 <div className="window-content">
                   <div className="window-avatar">V</div>
@@ -379,54 +379,54 @@ export default function Home() {
                 </div>
               </div>
               <h3>
-                Tu espacio.
+                Tu página.
                 <br />
-                Tus reglas.
+                Tus precios.
               </h3>
               <p>
-                Herramientas para organizar tu presencia digital, enlaces, páginas,
-                comunidades y membresías desde un solo lugar.
+                Página de suscripciones con tu imagen, cobro en la moneda de cada fan,
+                acceso automático a tu canal privado y panel de ganancias.
               </p>
-              <a href="#contacto" className="card-link">
-                Explorar Platform <span>↗</span>
+              <a href="/creadoras" className="card-link">
+                Ver cómo funciona <Icon name="arrow" />
               </a>
             </article>
 
             <article className="division-card studio-card" id="studio">
               <div className="division-top">
-                <span>02 / STUDIO</span>
-                <span className="division-symbol">◈</span>
+                <span>02 / ESTUDIO</span>
+                <span className="division-symbol"><Icon name="film" size={20} /></span>
               </div>
               <div className="studio-art">
                 <div className="studio-frame">
-                  <span>CREATE</span>
+                  <span>EDICIÓN</span>
                   <b>
-                    WITHOUT
+                    REELS
                     <br />
-                    LIMITS.
+                    QUE RETIENEN.
                   </b>
-                  <small>VYRA / VISUAL DEPARTMENT</small>
+                  <small>VYRA STUDIO · POSTPRODUCCIÓN</small>
                 </div>
-                <div className="studio-spark">✳</div>
+                
               </div>
               <h3>
-                Ideas que
+                Edición
                 <br />
-                se sienten.
+                que retiene.
               </h3>
               <p>
-                Producción y edición audiovisual, fotografía, diseño y piezas
-                digitales que cuentan tu historia.
+                Reels y TikToks con ritmo, color y subtítulos. Fotografía, retoque y
+                difuminado de rostros cuando lo necesitas.
               </p>
-              <a href="#contacto" className="card-link">
-                Explorar Studio <span>↗</span>
+              <a href="#trabajo" className="card-link">
+                Ver trabajos <Icon name="arrow" />
               </a>
             </article>
 
             <article className="division-card management-card" id="management">
               <div className="division-top">
-                <span>03 / MANAGEMENT</span>
-                <span className="division-symbol">⌘</span>
+                <span>03 / GESTIÓN</span>
+                <span className="division-symbol"><Icon name="layers" size={20} /></span>
               </div>
               <div className="management-art">
                 <div className="manage-ring ring-one" />
@@ -434,51 +434,70 @@ export default function Home() {
                 <div className="manage-center">
                   VYRA
                   <br />
-                  <small>OPS</small>
+                  <small>GESTIÓN</small>
                 </div>
                 <span className="manage-tag tag-a">ESTRATEGIA</span>
                 <span className="manage-tag tag-b">OPERACIÓN</span>
                 <span className="manage-tag tag-c">SOPORTE</span>
               </div>
               <h3>
-                Tu negocio,
+                Redes
                 <br />
-                en movimiento.
+                que crecen.
               </h3>
               <p>
-                Administración de plataformas, comunidades y operaciones digitales
-                con acompañamiento personalizado.
+                Calendario de publicaciones, estrategia, respuesta a tu comunidad y
+                un reporte mensual con lo que funciona.
               </p>
-              <a href="#contacto" className="card-link">
-                Explorar Management <span>↗</span>
+              <a href="/servicios" className="card-link">
+                Pedir una propuesta <Icon name="arrow" />
               </a>
             </article>
           </div>
         </section>
 
-        <section className="statement section-wrap">
-          <div className="statement-glow" />
-          <div className="section-kicker">03 — BUILT AROUND YOU</div>
-          <h2>
-            Tu marca no debería
-            <br />
-            adaptarse a la herramienta.
-            <br />
-            <span className="gradient-text">La herramienta se adapta a ti.</span>
-          </h2>
-          <p>
-            Empieza con lo que necesitas hoy. Activa nuevas posibilidades cuando
-            estés listo.
-          </p>
-          <a className="button button-light" href="#contacto">
-            Encuentra tu punto de partida <span>↗</span>
-          </a>
-        </section>
+        <Showcase />
 
-        <section className="services section-wrap">
+        <section className="process section-wrap" id="proceso">
           <div className="section-heading">
             <div>
-              <div className="section-kicker">04 — HOW WE CAN HELP</div>
+              <div className="section-kicker">CÓMO TRABAJAMOS</div>
+              <h2>
+                De la primera llamada
+                <br />
+                <span className="muted">a tu primer cobro.</span>
+              </h2>
+            </div>
+            <p>Sin contratos largos. Empiezas con lo que necesitas y sumas servicios cuando quieras.</p>
+          </div>
+          <ol className="process-list">
+            <li>
+              <span className="process-n">01</span>
+              <b>Diagnóstico</b>
+              <small>Revisamos tus redes, tu contenido y lo que ya vendes. Te decimos qué mejorar primero.</small>
+            </li>
+            <li>
+              <span className="process-n">02</span>
+              <b>Tu página y tus planes</b>
+              <small>Armamos tu página de suscripciones con tu imagen. Tú decides cuánto cobra cada plan.</small>
+            </li>
+            <li>
+              <span className="process-n">03</span>
+              <b>Contenido y crecimiento</b>
+              <small>Editamos tus videos, programamos publicaciones y medimos qué funciona cada mes.</small>
+            </li>
+            <li>
+              <span className="process-n">04</span>
+              <b>Cobras cada mes</b>
+              <small>Tus fans pagan en su moneda y lo tuyo te llega directo. Ves cada venta en tu panel.</small>
+            </li>
+          </ol>
+        </section>
+
+        <section className="services section-wrap" id="servicios">
+          <div className="section-heading">
+            <div>
+              <div className="section-kicker">SERVICIOS</div>
               <h2>
                 De la idea
                 <br />
@@ -494,26 +513,26 @@ export default function Home() {
             <div>
               <span>01</span>
               <b>Edición de video y fotografía</b>
-              <small>Contenido visual con intención y acabado profesional.</small>
-              <span className="service-arrow">↗</span>
+              <small>Reels, TikToks y fotos con color, ritmo y subtítulos. Difuminado de rostros si lo necesitas.</small>
+              <span className="service-arrow"><Icon name="arrow" size={18} /></span>
             </div>
             <div>
               <span>02</span>
               <b>Diseño y presencia digital</b>
               <small>Páginas, identidad visual y experiencias digitales.</small>
-              <span className="service-arrow">↗</span>
+              <span className="service-arrow"><Icon name="arrow" size={18} /></span>
             </div>
             <div>
               <span>03</span>
-              <b>Gestión de plataformas</b>
-              <small>Organización y operación de tus canales digitales.</small>
-              <span className="service-arrow">↗</span>
+              <b>Manejo de redes y crecimiento</b>
+              <small>Calendario, publicaciones, estrategia y reportes para que crezcas cada mes.</small>
+              <span className="service-arrow"><Icon name="arrow" size={18} /></span>
             </div>
             <div>
               <span>04</span>
               <b>Asistencia y soluciones a medida</b>
               <small>Un plan de trabajo según tus objetivos.</small>
-              <span className="service-arrow">↗</span>
+              <span className="service-arrow"><Icon name="arrow" size={18} /></span>
             </div>
           </div>
         </section>
@@ -521,20 +540,20 @@ export default function Home() {
         <section className="contact section-wrap" id="contacto">
           <div className="contact-panel">
             <div className="contact-orb" />
-            <div className="section-kicker">05 — LET&apos;S BUILD SOMETHING</div>
+            <div className="section-kicker">CONTACTO</div>
             <h2>
-              Lo que imaginas
+              ¿Creas contenido?
               <br />
-              <span className="gradient-text">puede empezar aquí.</span>
+              <span className="gradient-text">Hablemos de tu siguiente paso.</span>
             </h2>
             <p>
-              Cuéntanos qué tienes en mente. Estamos construyendo algo diferente.
+              Crea tu cuenta gratis, arma tu página y pide la edición o el manejo de redes que necesites.
             </p>
-            <Link className="button button-primary" href="/explorar">
-              Explorar servicios <span>↗</span>
+            <Link className="button button-primary" href="/creadoras">
+              Empezar con VYRA <Icon name="arrow" />
             </Link>
             <span className="contact-note">
-              RESPUESTA PERSONALIZADA · SIN COMPROMISO
+              SIN COSTO DE ALTA · CANCELAS CUANDO QUIERAS
             </span>
           </div>
         </section>
@@ -547,8 +566,8 @@ export default function Home() {
             VYRA <b>STUDIO</b>
           </span>
         </a>
-        <span>© 2026 VYRA STUDIO. ALL RIGHTS RESERVED.</span>
-        <a href="#inicio">VOLVER ARRIBA ↑</a>
+        <span>© 2026 VYRA STUDIO. TODOS LOS DERECHOS RESERVADOS.</span>
+        <a href="#inicio">VOLVER ARRIBA <Icon name="up" size={12} /></a>
       </footer>
     </>
   );

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
+import Icon from "@/components/Icon";
 
 export default function Login() {
   const router = useRouter();
@@ -13,6 +14,29 @@ export default function Login() {
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [creator, setCreator] = useState(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("modo") === "registro") setMode("up");
+    if (q.get("creadora") === "1") {
+      setMode("up");
+      setCreator(true);
+    }
+  }, []);
+
+  async function forgot() {
+    setMsg(null);
+    if (!supabase) return;
+    if (!email) {
+      setMsg("Escribe tu correo arriba y vuelve a pulsar “¿Olvidaste tu contraseña?”.");
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/restablecer`,
+    });
+    setMsg(error ? error.message : "Te enviamos un correo para crear una contraseña nueva.");
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,12 +48,19 @@ export default function Login() {
     setLoading(true);
     try {
       if (mode === "up") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password: pw,
-          options: { data: { display_name: name } },
+          options: {
+            data: { display_name: name, wants_creator: creator },
+            emailRedirectTo: `${window.location.origin}/panel${creator ? "?creadora=1" : ""}`,
+          },
         });
         if (error) throw error;
+        if (data.session) {
+          router.push(creator ? "/panel?creadora=1" : "/panel");
+          return;
+        }
         setMsg("Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -95,12 +126,32 @@ export default function Login() {
             value={pw}
             onChange={(e) => setPw(e.target.value)}
           />
+          {mode === "up" && (
+            <label className="age-check" style={{ margin: 0 }}>
+              <input type="checkbox" checked={creator} onChange={(e) => setCreator(e.target.checked)} />
+              Soy creadora y quiero vender mi contenido
+            </label>
+          )}
           <button className="button button-primary" disabled={loading} type="submit">
-            {loading ? "..." : mode === "in" ? "Entrar" : "Registrarme"} <span>↗</span>
+            {loading ? "..." : mode === "in" ? "Entrar" : "Registrarme"} <Icon name="arrow" />
           </button>
         </form>
         {msg && <div className="auth-msg">{msg}</div>}
+        {mode === "up" && (
+          <p className="ce-hint" style={{ maxWidth: 420 }}>
+            Al registrarte aceptas los términos de
+            VYRA STUDIO.
+          </p>
+        )}
         <div className="auth-switch">
+          {mode === "in" && (
+            <>
+              <button type="button" onClick={forgot}>
+                ¿Olvidaste tu contraseña?
+              </button>
+              <br />
+            </>
+          )}
           {mode === "in" ? (
             <>
               ¿No tienes cuenta?{" "}
