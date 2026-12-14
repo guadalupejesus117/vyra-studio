@@ -6,6 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabaseClient";
 import { useSession } from "@/lib/useSession";
 import Icon from "@/components/Icon";
+import AdminStats from "@/components/AdminStats";
 import {
   AREA_LABEL,
   REQUEST_STATUS_LABEL,
@@ -249,6 +250,7 @@ export default function AdminPage() {
               <Stat n={`$${owed.toFixed(2)}`} label="Por pagar a creadores" />
               <Stat n={openRequests.length} label="Solicitudes abiertas" />
             </div>
+            <AdminStats />
             <InviteForm onDone={(m) => { setFlash(m); load(); }} />
             <TelegramConnect onDone={setFlash} />
           </>
