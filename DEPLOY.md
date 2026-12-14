@@ -36,6 +36,10 @@ Hay dos etapas:
 | `PAYMENT_WEBHOOK_SECRET` | un texto largo al azar (ej. 40 letras/números) |
 | `CRON_SECRET` | otro texto largo al azar |
 
+   > `CARD_PROVIDER=sandbox` es **solo para probar**. Antes de anunciar la web a
+   > fans reales cámbialo a `stripe` (Etapa B) o a `off` (solo cripto): con
+   > `sandbox` la tarjeta de prueba 4242… da acceso sin cobrar.
+
 3. **Deploy**. La tarea diaria (renovaciones y vencimientos) ya queda
    programada sola por `vercel.json` (todos los días 9:00 UTC).
 

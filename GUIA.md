@@ -15,14 +15,16 @@ Lo hacen tus cuentas; yo no puedo escribir contraseñas ni llaves.
    copia la **API key** y crea el **IPN secret**. En IPN pon la URL
    `https://TU-DIRECCION/api/payments/webhook/nowpayments`.
 3. **Stripe** (tarjeta para creadoras generales) → sección 4 de esta guía.
-   Si hoy no te da tiempo, deja `CARD_PROVIDER=sandbox` y cobra con cripto.
+   Si hoy no te da tiempo, pon `CARD_PROVIDER=off` y cobra solo con cripto.
+   **No dejes `sandbox` con creadoras reales**: la tarjeta de prueba 4242… daría
+   acceso gratis. `sandbox` es solo para tu prueba inicial.
 4. **Vercel** → importa el repo → *Settings → Environment Variables*, pega:
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
    `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`, `PAYMENT_WEBHOOK_SECRET`
    (texto largo al azar), `CRON_SECRET` (otro texto al azar),
    `CRYPTO_PROVIDER=nowpayments`, `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`,
    `CARD_PROVIDER=stripe` + `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET`
-   (o `CARD_PROVIDER=sandbox` si aún no tienes Stripe). Deploy.
+   (o `CARD_PROVIDER=off` si aún no tienes Stripe). Deploy.
 5. **Supabase** → Authentication → URL Configuration → Site URL = tu dirección
    de Vercel; Redirect URLs = `https://TU-DIRECCION/**`.
 6. **Hazte admin**: regístrate en tu web y en SQL Editor corre

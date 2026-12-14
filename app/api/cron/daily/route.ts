@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { handleEvent, runDaily } from "@/lib/server/billing";
 import { adminClient } from "@/lib/server/admin";
+import { sandboxEnabled } from "@/lib/server/payments";
 
 // Tarea diaria (Vercel Cron la llama con Authorization: Bearer CRON_SECRET).
 export async function GET(req: Request) {
@@ -10,7 +11,10 @@ export async function GET(req: Request) {
   }
   const result = await runDaily({
     // Solo para la pasarela de prueba: simula que el procesador re-cobra
+    // Si ya no hay pasarela de prueba activa, las suscripciones de prueba vencen
+    // normalmente en vez de renovarse gratis para siempre.
     simulateRebill: async (sub) => {
+      if (!sandboxEnabled()) return false;
       const { data: s } = await adminClient()
         .from("subscriptions")
         .select("provider_subscription_id, plans(price_usd)")

@@ -2,13 +2,14 @@ import crypto from "node:crypto";
 import { adminClient, publicOrigin } from "@/lib/server/admin";
 import { errorResponse, HttpError, requireUser } from "@/lib/server/auth";
 import { sign, TEST_CARDS } from "@/lib/server/payments/sandbox";
+import { sandboxEnabled } from "@/lib/server/payments";
 
 // "Procesador" de prueba: revisa la tarjeta de prueba y, como haría Stripe,
 // manda un webhook FIRMADO a nuestro servidor por HTTP. La activación ocurre
 // en el webhook, no aquí.
 export async function POST(req: Request) {
   try {
-    if ((process.env.PAYMENT_PROVIDER || "sandbox") !== "sandbox") {
+    if (!sandboxEnabled()) {
       throw new HttpError(404, "La pasarela de prueba está apagada.");
     }
     const user = await requireUser(req);

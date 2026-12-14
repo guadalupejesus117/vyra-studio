@@ -109,7 +109,7 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
           {options.card && (
             <button type="button" role="radio" aria-checked={method === "card"} className={`pay-method${method === "card" ? " on" : ""}`} onClick={() => setMethod("card")}>
               <b>Tarjeta</b>
-              <small>{options.card.localCurrency ? "Pagas en tu moneda" : "Tu banco convierte a tu moneda"}</small>
+              <small>{options.card.id === "sandbox" ? "Modo prueba: no se cobra" : options.card.localCurrency ? "Pagas en tu moneda" : "Tu banco convierte a tu moneda"}</small>
             </button>
           )}
           {options.crypto && (

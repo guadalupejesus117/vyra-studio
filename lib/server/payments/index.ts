@@ -13,25 +13,44 @@ const PROVIDERS: Record<string, PaymentProvider> = { sandbox, ccbill, stripe: st
 //   ADULT_CARD_PROVIDER  creadoras +18        → ccbill o verotel (NUNCA stripe)
 //   CRYPTO_PROVIDER      todas, opcional      → nowpayments (o sandbox)
 // PAYMENT_PROVIDER se sigue aceptando como nombre antiguo de CARD_PROVIDER.
+// CARD_PROVIDER=off apaga la tarjeta (p. ej. para cobrar solo con cripto).
+// Sin CARD_PROVIDER se usa la pasarela de PRUEBA: nunca la dejes así con
+// creadoras reales, porque la tarjeta de prueba 4242… daría acceso gratis.
 
 export type ContentType = "general" | "adult";
 export type PayMethod = "card" | "crypto";
 
 const ADULT_OK = new Set(["ccbill", "verotel", "sandbox"]);
+const OFF = new Set(["off", "none", "no", "0", "false"]);
 
-function get(id: string | undefined): PaymentProvider | null {
+function norm(v: string | undefined): string | null {
+  const s = (v ?? "").trim().toLowerCase();
+  return !s || OFF.has(s) ? null : s;
+}
+
+function cardId(): string | null {
+  const raw = process.env.CARD_PROVIDER?.trim() || process.env.PAYMENT_PROVIDER?.trim();
+  return raw ? norm(raw) : "sandbox";
+}
+
+function get(id: string | null): PaymentProvider | null {
   return id ? PROVIDERS[id] ?? null : null;
 }
 
 export function providerFor(kind: ContentType, method: PayMethod): PaymentProvider | null {
-  if (method === "crypto") return get(process.env.CRYPTO_PROVIDER);
+  if (method === "crypto") return get(norm(process.env.CRYPTO_PROVIDER));
   if (kind === "adult") {
-    const id = process.env.ADULT_CARD_PROVIDER;
+    const id = norm(process.env.ADULT_CARD_PROVIDER);
     if (!id) return null;
     if (!ADULT_OK.has(id)) throw new Error(`ADULT_CARD_PROVIDER=${id} no permitido: Stripe no acepta contenido +18.`);
     return get(id);
   }
-  return get(process.env.CARD_PROVIDER || process.env.PAYMENT_PROVIDER || "sandbox");
+  return get(cardId());
+}
+
+/** ¿Alguna forma de pago está en modo PRUEBA? Solo entonces funciona /api/payments/sandbox/* */
+export function sandboxEnabled(): boolean {
+  return [cardId(), norm(process.env.ADULT_CARD_PROVIDER), norm(process.env.CRYPTO_PROVIDER)].includes("sandbox");
 }
 
 /** Qué opciones de pago ve el fan en la página de una creadora */
