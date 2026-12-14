@@ -382,7 +382,12 @@ do $$ begin
     execute $q$update public.services set is_active = coalesce(active, true)$q$;
   end if;
 end $$;
--- Reglas viejas de `services` (division en MAYÚSCULAS) ya no aplican: se quitan.
+-- Reglas viejas de `services` (division en MAYÚSCULAS, obligatoria) ya no aplican: se quitan.
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='division') then
+    execute 'alter table public.services alter column division drop not null';
+  end if;
+end $$;
 alter table public.services drop constraint if exists services_division_check;
 alter table public.services drop constraint if exists services_area_check;
 alter table public.services add constraint services_area_check
@@ -428,6 +433,11 @@ end $$;
 -- La tabla anterior usaba otros estados (nueva/en_proceso/cerrada) con una regla del
 -- MISMO nombre: primero se quita la regla vieja, luego se traducen los datos.
 alter table public.service_requests drop constraint if exists service_requests_status_check;
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema='public' and table_name='service_requests' and column_name='topic') then
+    execute 'alter table public.service_requests alter column topic drop not null';
+  end if;
+end $$;
 update public.service_requests set status = case status
     when 'nueva' then 'pending' when 'en_proceso' then 'in_progress' when 'cerrada' then 'done'
     else 'pending' end
