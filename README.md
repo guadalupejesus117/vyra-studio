@@ -31,6 +31,15 @@ npm run dev
 ```
 Sin llaves funciona en modo demo (creadores de ejemplo, sin login).
 
-Cobros: flujo real por servidor (checkout → webhook → activación). Pasarela de prueba hoy; Stripe (Checkout + Connect + Adaptive Pricing) listo para conectar (DEPLOY.md, Etapa B). CCBill queda apagado para un posible modo +18.
+Cobros: flujo real por servidor (checkout → aviso firmado del procesador → activación).
+Cada creadora es General o +18 y eso decide la pasarela:
+
+| Creadora | Tarjeta | Cripto |
+|---|---|---|
+| General | Stripe (`CARD_PROVIDER=stripe`, con Connect y Adaptive Pricing) | NOWPayments (`CRYPTO_PROVIDER`) |
+| +18 | CCBill o Verotel (`ADULT_CARD_PROVIDER`), nunca Stripe | NOWPayments |
+
+`CARD_PROVIDER=sandbox` es la pasarela de prueba (tarjeta 4242…): solo para probar.
+Con fans reales usa `stripe` u `off` (solo cripto). Pasos: GUIA.md sección 0.
 
 © 2026 VYRA STUDIO.
