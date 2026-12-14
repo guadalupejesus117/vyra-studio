@@ -28,9 +28,10 @@ vec3 nor(vec3 p){vec2 e=vec2(.002,0.);return normalize(vec3(map(p+e.xyy)-map(p-e
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*r)/r.y;
   vec3 ro=vec3(0.,0.,3.2),rd=normalize(vec3(uv,-1.6));
-  float d=0.;bool hit=false;
-  for(int i=0;i<44;i++){float h=map(ro+rd*d);if(h<.003){hit=true;break;}d+=h;if(d>6.)break;}
-  if(!hit){gl_FragColor=vec4(0.);return;}
+  float d=0.,mh=1e3;bool hit=false;
+  for(int i=0;i<44;i++){float h=map(ro+rd*d);mh=min(mh,h);if(h<.003){hit=true;break;}d+=h;if(d>6.)break;}
+  // Borde suave (antialias): a resolución reducida el borde duro se veía en escalones
+  if(!hit){float a=1.-smoothstep(.003,.03,mh);gl_FragColor=vec4(mix(c1,c2,.5)*.85,a*.9);return;}
   vec3 p=ro+rd*d,n=nor(p);
   float fr=pow(1.-max(dot(n,-rd),0.),2.5);
   vec3 l=normalize(vec3(.6,.8,.5));

@@ -40,7 +40,14 @@ export default function CreatorGrid({ creators }: { creators: Creator[] }) {
         )}
       </div>
       {askAge && <AgeGate onConfirm={() => { setAdult(true); setAskAge(false); setCat(null); }} />}
-      {shown.length === 0 && <div className="panel-empty">No encontramos creadoras con esa búsqueda.</div>}
+      {creators.length === 0 ? (
+        <div className="panel-empty">
+          Muy pronto verás aquí a las primeras creadoras de VYRA.{" "}
+          <Link href="/creadoras" className="text-link">¿Eres creadora? Únete</Link>
+        </div>
+      ) : (
+        shown.length === 0 && <div className="panel-empty">No encontramos creadoras con esa búsqueda.</div>
+      )}
         <div className="creator-grid">
           {shown.map((c) => (
             <Link

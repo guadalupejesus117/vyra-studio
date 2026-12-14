@@ -209,24 +209,6 @@ drop policy if exists "avatars_owner_delete" on storage.objects;
 create policy "avatars_owner_delete" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
--- ============================================================
--- Datos de ejemplo (catálogo visible desde el primer día)
--- ============================================================
-insert into public.creators (username, display_name, bio, category, avatar_char, is_verified, subscribers)
-values
-  ('luna',  'Luna Vega',      'Contenido exclusivo y detrás de cámaras cada semana.', 'Lifestyle', 'L', true,  1280),
-  ('aria',  'Aria Sol',       'Rutinas, fotos y comunidad privada.',                  'Fitness',   'A', true,  845),
-  ('neo',   'Neo Rodríguez',  'Tutoriales y recursos para creadores.',                'Educación', 'N', false, 410),
-  ('mia',   'Mía Luna',       'Arte, ilustración y procesos en vivo.',                'Arte',      'M', true,  623),
-  ('kai',   'Kai Ortega',     'Música, demos y sesiones privadas.',                   'Música',    'K', false, 298),
-  ('vera',  'Vera Ríos',      'Moda, estilo y asesorías personalizadas.',             'Moda',      'V', true,  1510)
-on conflict (username) do nothing;
-
--- Un plan mensual por creador de ejemplo
-insert into public.plans (creator_id, name, price_usd, interval_days)
-select c.id, 'Suscripción mensual', 5, 30
-from public.creators c
-where not exists (select 1 from public.plans p where p.creator_id = c.id);
 
 -- ============================================================
 -- Fase 5: seguridad, panel de administración y servicios
@@ -881,3 +863,19 @@ drop trigger if exists protect_creator_content_type on public.creators;
 create trigger protect_creator_content_type
   before insert or update on public.creators
   for each row execute function public.protect_creator_content_type();
+
+-- ============================================================
+-- Creadores de ejemplo: YA NO se crean en la base real.
+-- Versiones anteriores de este archivo insertaban 6 creadores ficticios
+-- (luna, aria, neo, mia, kai, vera) como ACTIVOS y con planes que se podían
+-- pagar. Aquí se ocultan (no se borran): dejan de verse en Explorar y nadie
+-- puede comprarles. Solo afecta a los ficticios: no tienen cuenta (profile_id null).
+-- La vista local sin Supabase sigue mostrando ejemplos desde el código.
+-- ============================================================
+update public.creators set status = 'suspended'
+where profile_id is null
+  and username in ('luna','aria','neo','mia','kai','vera')
+  and status <> 'suspended';
+update public.plans set is_active = false
+where creator_id in (select id from public.creators
+                     where profile_id is null and username in ('luna','aria','neo','mia','kai','vera'));

@@ -84,27 +84,28 @@ function mapRow(r: CreatorRow): Creator {
 
 const SELECT = "id, username, display_name, bio, category, avatar_char, is_verified, subscribers, avatar_url, preview_urls, links, theme, content_type, plans(id, name, description, price_usd, interval_days, sort, is_active)";
 
+// Los creadores de ejemplo solo se usan SIN Supabase (vista local de diseño).
+// Con Supabase conectado nunca se muestran: un fan podría intentar pagarle a
+// alguien que no existe. Si la consulta falla, se ve vacío y queda en el log.
 export async function getCreators(): Promise<Creator[]> {
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("creators")
-      .select(SELECT)
-      .eq("status", "active")
-      .order("subscribers", { ascending: false });
-    if (!error && data && data.length) return (data as CreatorRow[]).map(mapRow);
-  }
-  return SAMPLE_CREATORS;
+  if (!supabase) return SAMPLE_CREATORS;
+  const { data, error } = await supabase
+    .from("creators")
+    .select(SELECT)
+    .eq("status", "active")
+    .order("subscribers", { ascending: false });
+  if (error) console.error("getCreators:", error.message);
+  return ((data as CreatorRow[] | null) ?? []).map(mapRow);
 }
 
 export async function getCreator(username: string): Promise<Creator | null> {
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("creators")
-      .select(SELECT)
-      .eq("username", username)
-      .eq("status", "active")
-      .maybeSingle();
-    if (!error && data) return mapRow(data as CreatorRow);
-  }
-  return SAMPLE_CREATORS.find((c) => c.username === username) ?? null;
+  if (!supabase) return SAMPLE_CREATORS.find((c) => c.username === username) ?? null;
+  const { data, error } = await supabase
+    .from("creators")
+    .select(SELECT)
+    .eq("username", username)
+    .eq("status", "active")
+    .maybeSingle();
+  if (error) console.error("getCreator:", error.message);
+  return data ? mapRow(data as CreatorRow) : null;
 }
