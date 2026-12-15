@@ -5,7 +5,7 @@ import "./vyra-pro.css";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "VYRA STUDIO — Your Vision. Our Production.",
+  title: "VYRA STUDIO — Vende el acceso a tu Telegram privado",
   description:
     "VYRA STUDIO — vende el acceso a tu Telegram privado con bots que meten a quien paga y sacan a quien no renueva. Además: administración de Telegram y edición de video.",
   icons: { icon: "/vyra-mark.svg", apple: "/apple-icon.png" },
