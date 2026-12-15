@@ -115,7 +115,7 @@ export default function AdminPage() {
         .from("service_requests")
         .select("id, details, contact, status, quoted_price_usd, admin_note, created_at, services(name), creators(display_name, username), profiles(email)")
         .order("created_at", { ascending: false }),
-      sb.from("services").select("id, area, name, description, price_usd, is_active, sort").order("sort"),
+      sb.from("services").select("id, area, name, description, price_usd, price_unit, is_active, sort").order("sort"),
       sb
         .from("subscriptions")
         .select("id, status, ends_at, profiles(email), creators(display_name), plans(price_usd)")
@@ -919,6 +919,7 @@ type ServicePatch = {
   name: string;
   description: string | null;
   price_usd: number | null;
+  price_unit?: "mes" | "unico" | null;
   is_active: boolean;
   sort: number;
 };
@@ -937,6 +938,7 @@ function ServiceFields({
   const [desc, setDesc] = useState(initial.description ?? "");
   const [price, setPrice] = useState(initial.price_usd === null ? "" : String(initial.price_usd));
   const [active, setActive] = useState(initial.is_active);
+  const [unit, setUnit] = useState<string>(initial.price_unit ?? "");
   return (
     <div className="admin-row-form">
       <select className="auth-input" style={{ flex: "0 0 140px" }} value={area} onChange={(e) => setArea(e.target.value as Area)}>
@@ -957,6 +959,11 @@ function ServiceFields({
         value={price}
         onChange={(e) => setPrice(e.target.value)}
       />
+      <select className="auth-input" style={{ flex: "0 0 120px" }} value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="Unidad del precio">
+        <option value="">Precio base</option>
+        <option value="mes">Al mes</option>
+        <option value="unico">Pago único</option>
+      </select>
       <label className="ce-hint" style={{ display: "flex", gap: 6, alignItems: "center" }}>
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Visible
       </label>
@@ -969,6 +976,7 @@ function ServiceFields({
             name: name.trim(),
             description: desc.trim() || null,
             price_usd: price.trim() === "" ? null : Number(price),
+            price_unit: unit === "mes" || unit === "unico" ? unit : null,
             is_active: active,
             sort: initial.sort,
           });
@@ -984,7 +992,7 @@ function ServiceEditor({ s, onSave }: { s: Service; onSave: (p: ServicePatch) =>
   return (
     <div className="sub-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
       <div className="sub-meta">
-        {AREA_LABEL[s.area]} · {s.name} · {priceLabel(s.price_usd)} {s.is_active ? "" : "· oculto"}
+        {AREA_LABEL[s.area]} · {s.name} · {priceLabel(s.price_usd, s.price_unit)} {s.is_active ? "" : "· oculto"}
       </div>
       <ServiceFields initial={s} submitLabel="Guardar" onSubmit={onSave} />
     </div>

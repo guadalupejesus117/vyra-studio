@@ -1,7 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import LoopVideo from "@/components/LoopVideo";
-import { getServices, priceLabel, type Area } from "@/lib/services";
+import { getServices, priceLabel, unitLabel, type Area } from "@/lib/services";
 import { clip, img } from "@/lib/media";
 import Icon from "@/components/Icon";
 
@@ -50,8 +50,8 @@ const AREAS: {
         Tu página <em>de venta</em>
       </>
     ),
-    text: "Crear tu página para vender el acceso a tu Telegram es gratis y la armas tú. Si prefieres que la hagamos nosotros, también se puede.",
-    includes: ["Tus fotos de presentación", "Todas tus redes", "Tú pones el precio", "Tarjeta o cripto", "Panel de ganancias"],
+    text: "Dos formas de tener tu página. Vender con VYRA no tiene mensualidad: solo pagas una comisión cuando vendes, y el bot cuida tu Telegram. Si solo quieres tu página con tus fotos y redes, sin cobros, es la básica de $5 al mes.",
+    includes: ["Vender con VYRA: sin mensualidad, comisión por venta", "Cobro automático y bot de Telegram", "Básica: $5 al mes, fotos, redes y enlaces", "Panel para armarla tú misma"],
     media: { kind: "img", src: img("heroTelefono", 1000, 750), alt: "Creadora grabándose con su teléfono" },
   },
 ];
@@ -120,7 +120,7 @@ export default async function Servicios() {
                       </div>
                       <div className="sv-price">
                         <strong>{priceLabel(s.price_usd)}</strong>
-                        {s.price_usd !== null && <small>precio base</small>}
+                        {s.price_usd !== null && <small>{unitLabel(s.price_unit)}</small>}
                       </div>
                     </div>
                   ))}

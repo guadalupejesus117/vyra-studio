@@ -356,6 +356,11 @@ alter table public.services add column if not exists area text not null default 
 alter table public.services add column if not exists price_usd numeric;
 alter table public.services add column if not exists is_active boolean not null default true;
 alter table public.services add column if not exists sort int not null default 0;
+-- 'mes' = precio mensual, 'unico' = pago único, null = sin unidad (precio base)
+alter table public.services add column if not exists price_unit text;
+alter table public.services drop constraint if exists services_price_unit_check;
+alter table public.services add constraint services_price_unit_check
+  check (price_unit is null or price_unit in ('mes','unico')) not valid;
 do $$ begin
   if exists (select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='division') then
     execute $q$update public.services set area = lower(division) where lower(division) in ('platform','studio','management') and area = 'studio'$q$;
@@ -482,8 +487,21 @@ insert into public.services (area, name, description, price_usd, sort) values
   ('studio',   'Recortes y cortes',                 'Quitamos lo que sobra y lo dejamos en el largo que pidas. Por video.',                                         10, 6),
   ('studio',   'Edición completa',                  'Ritmo, subtítulos, color y audio limpio, en el formato de cada red. Por pieza.',                               35, 7),
   ('studio',   'Paquete mensual de edición',        'Varios videos al mes con precio fijo.',                                                                        null, 8),
-  ('platform', 'Diseño de tu página de venta',      'Te armamos tu página con tus fotos, redes y precios, lista para compartir.',                                   49, 9)
+  ('platform', 'Página de venta básica',            'Tu panel y tu página con fotos, todas tus redes y tus enlaces. Sin cobro automático ni bot: ideal para empezar.', 5, 9)
 on conflict (area, name) do nothing;
+
+-- Precios del dueño (dic 15): edición por mes; la página básica cuesta $5 al mes.
+update public.services set price_unit = 'unico' where area = 'telegram' and name in ('Bot de acceso automático','Configuración de canal o grupo') and price_unit is null;
+update public.services set price_usd = 15, price_unit = 'mes', description = 'Tapamos o difuminamos caras en tus videos o fotos, la tuya o la de cualquiera que aparezca. Durante todo el mes.'
+  where area = 'studio' and name = 'Difuminado de rostros' and price_unit is null;
+update public.services set price_usd = 10, price_unit = 'mes', description = 'Quitamos lo que sobra y dejamos tus videos en el largo que pidas. Durante todo el mes.'
+  where area = 'studio' and name = 'Recortes y cortes' and price_unit is null;
+update public.services set price_usd = 35, price_unit = 'mes', description = 'Ritmo, subtítulos, color y audio limpio, en el formato de cada red. Durante todo el mes.'
+  where area = 'studio' and name = 'Edición completa' and price_unit is null;
+update public.services set price_usd = null, description = 'Difuminado de rostros, recortes y edición completa juntos. Escríbenos qué necesitas y te cotizamos.'
+  where area = 'studio' and name = 'Paquete mensual de edición' and description = 'Varios videos al mes con precio fijo.';
+update public.services set price_unit = 'mes' where area = 'platform' and name = 'Página de venta básica' and price_unit is null;
+update public.services set is_active = false where area = 'platform' and name = 'Diseño de tu página de venta';
 
 -- ============================================================
 -- HAZTE ADMIN (una sola vez). Cambia el correo por el tuyo y ejecuta
