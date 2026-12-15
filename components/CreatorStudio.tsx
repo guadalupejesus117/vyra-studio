@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { authHeader } from "@/lib/access";
 import ThemeFrame from "@/components/ThemeFrame";
-import CreatorProfile from "@/components/CreatorProfile";
+import CreatorProfile, { type ProfileData } from "@/components/CreatorProfile";
 import { ACCENTS, FONTS, TEMPLATES, cleanTheme, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import Icon from "@/components/Icon";
 
-// Alta guiada de creadora, en 5 pasos:
-// 1 Perfil · 2 Planes · 3 Identidad · 4 Cobro · 5 Contrato -> revisión de VYRA -> vende.
+// Alta guiada de creadora, en 4 pasos (+ diseño opcional):
+// 1 Tu página · 2 Telegram y precios · 3 Verificación (identidad + acuerdo) · 4 Cobro
+// -> revisión de VYRA -> vende el acceso a su Telegram.
+// La creadora NO sube su contenido a VYRA: solo unas fotos de presentación, sus redes y
+// el enlace de su canal o grupo privado, que el bot entrega a quien paga.
 
 type Creator = {
   id: string;
@@ -51,7 +54,7 @@ type Private = {
   stripe_ready?: boolean | null;
 };
 
-type Step = "perfil" | "estilo" | "planes" | "identidad" | "cobro" | "contrato";
+type Step = "perfil" | "estilo" | "planes" | "identidad" | "cobro";
 
 const INTERVALS: { days: number; label: string }[] = [
   { days: 30, label: "Mensual (30 días)" },
@@ -85,6 +88,7 @@ export default function CreatorStudio({ userId }: { userId: string }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [priv, setPriv] = useState<Private | null>(null);
   const [step, setStep] = useState<Step>("perfil");
+  const [hasChannel, setHasChannel] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -102,6 +106,8 @@ export default function CreatorStudio({ userId }: { userId: string }) {
       ]);
       setPlans((p as Plan[]) ?? []);
       setPriv((pi as Private) ?? null);
+      const { data: pr } = await supabase.rpc("creator_private", { p_creator: cr.id });
+      setHasChannel(!!((pr as { telegram_channel: string | null }[]) ?? [])[0]?.telegram_channel);
     }
     setLoading(false);
   }, [userId]);
@@ -115,20 +121,18 @@ export default function CreatorStudio({ userId }: { userId: string }) {
 
   const done = {
     perfil: !!creator,
-    planes: plans.some((p) => p.is_active),
-    identidad: !!priv && (priv.kyc_status === "submitted" || priv.kyc_status === "approved"),
+    planes: plans.some((p) => p.is_active) && hasChannel,
+    identidad: !!priv && (priv.kyc_status === "submitted" || priv.kyc_status === "approved") && !!priv.agreement_accepted_at,
     cobro: !!priv?.stripe_ready || (!!priv?.payout_method && priv.payout_method !== "stripe" && !!priv?.payout_details),
-    contrato: !!priv?.agreement_accepted_at,
   };
   const allDone = Object.values(done).every(Boolean);
   const doneAll: Record<Step, boolean> = { ...done, estilo: !!creator?.theme && Object.keys(creator.theme).length > 0 };
   const steps: { key: Step; label: string }[] = [
     { key: "perfil", label: "1. Tu página" },
-    { key: "estilo", label: "Diseño de tu página" },
-    { key: "planes", label: "2. Planes y precios" },
-    { key: "identidad", label: "3. Identidad" },
+    { key: "estilo", label: "Diseño (opcional)" },
+    { key: "planes", label: "2. Telegram y precios" },
+    { key: "identidad", label: "3. Verificación" },
     { key: "cobro", label: "4. Cómo te pagamos" },
-    { key: "contrato", label: "5. Contrato" },
   ];
 
   const next = (s: Step) => {
@@ -156,20 +160,22 @@ export default function CreatorStudio({ userId }: { userId: string }) {
       </div>
 
       {step === "perfil" && (
-        <ProfileStep userId={userId} creator={creator} onSaved={async () => { await load(); next("perfil"); }} />
+        <ProfileStep userId={userId} creator={creator} plans={plans} onSaved={async () => { await load(); next("perfil"); }} />
       )}
       {step === "estilo" && creator && (
         <StyleStep userId={userId} creator={creator} plans={plans} onSaved={async () => { await load(); next("estilo"); }} />
       )}
-      {step === "planes" && creator && <PlansStep creatorId={creator.id} plans={plans} commission={creator.commission} reload={load} onNext={() => next("planes")} />}
+      {step === "planes" && creator && (
+        <>
+          <TelegramBox creator={creator} onSaved={load} />
+          <PlansStep creatorId={creator.id} plans={plans} commission={creator.commission} reload={load} onNext={() => next("planes")} canNext={hasChannel} />
+        </>
+      )}
       {step === "identidad" && creator && (
-        <IdentityStep userId={userId} creatorId={creator.id} priv={priv} onSaved={async () => { await load(); next("identidad"); }} />
+        <IdentityStep userId={userId} creatorId={creator.id} priv={priv} commission={creator.commission} onSaved={async () => { await load(); next("identidad"); }} />
       )}
       {step === "cobro" && creator && (
         <PayoutStep creatorId={creator.id} adult={creator.content_type === "adult"} priv={priv} onSaved={async () => { await load(); next("cobro"); }} />
-      )}
-      {step === "contrato" && creator && (
-        <AgreementStep creatorId={creator.id} priv={priv} commission={creator.commission} onSaved={load} />
       )}
     </div>
   );
@@ -196,7 +202,7 @@ function StatusCard({
     return (
       <div className="access-box">
         <div className="access-title"><Icon name="check" /> Tu página está publicada y vendiendo</div>
-        <div className="access-sub">Comparte tu enlace en tus redes, bio de Instagram, TikTok, X…</div>
+        <div className="access-sub">Pon este enlace en tu bio de Instagram, TikTok o X. Quien paga entra solo a tu Telegram.</div>
         <div className="admin-row-form" style={{ margin: 0 }}>
           <input className="auth-input" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
           <button
@@ -230,15 +236,15 @@ function StatusCard({
     return (
       <div className="panel-empty">
         <b>¡Listo! Tu solicitud está en revisión.</b> VYRA revisa tu identidad y tu página (normalmente
-        en menos de 24 h). En cuanto te aprueben, tu página se publica y puedes empezar a vender.
+        en menos de 24 h). En cuanto te aprueben, tu página se publica y puedes empezar a vender el acceso a tu Telegram.
       </div>
     );
   }
   return (
     <div className="panel-empty">
-      <b>Completa los 5 pasos para empezar a vender</b> ({count}/5). Tu información de identidad y de
+      <b>Completa los 4 pasos para empezar a vender</b> ({count}/4). Tu información de identidad y de
       cobro es privada: solo la ve el equipo de VYRA.
-      <div className="progress"><i style={{ width: `${count * 20}%` }} /></div>
+      <div className="progress"><i style={{ width: `${count * 25}%` }} /></div>
     </div>
   );
 }
@@ -253,7 +259,52 @@ async function uploadPublic(userId: string, file: File, prefix: string) {
   return supabase!.storage.from("avatars").getPublicUrl(path).data.publicUrl;
 }
 
-function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Creator | null; onSaved: () => void }) {
+function LivePreview({ creator, draft, plans, theme }: { creator: Creator | null; draft?: Partial<ProfileData>; plans: Plan[]; theme: ThemeConfig | null }) {
+  const active = plans.filter((p) => p.is_active);
+  const sample = active.length ? active : [{ id: "x", name: "Telegram privado · mensual", price_usd: 9, interval_days: 30 } as Plan];
+  const name = draft?.displayName ?? creator?.display_name ?? "";
+  const data: ProfileData = {
+    displayName: name || "Tu nombre",
+    username: draft?.username ?? creator?.username ?? "usuario",
+    category: draft?.category ?? creator?.category ?? "",
+    bio: draft?.bio ?? creator?.bio ?? "",
+    avatarUrl: draft?.avatarUrl !== undefined ? draft.avatarUrl : creator?.avatar_url ?? null,
+    avatarChar: (name || "?").charAt(0).toUpperCase(),
+    isVerified: creator?.status === "active",
+    subscribers: 0,
+    links: draft?.links ?? creator?.links ?? {},
+    previewUrls: draft?.previewUrls ?? creator?.preview_urls ?? [],
+    theme,
+  };
+  return (
+    <div className="style-live">
+      <span className="style-live-label">Vista previa en vivo · así la verán tus compradores</span>
+      <div className="style-preview">
+        <ThemeFrame theme={theme} contained>
+          <CreatorProfile
+            preview
+            c={data}
+            plans={
+              <div className="plans-grid">
+                {sample.slice(0, 2).map((p) => (
+                  <div className="plan-card" key={p.id}>
+                    <div className="plan-name">{p.name}</div>
+                    <div className="plan-right">
+                      <div className="plan-price">${Number(p.price_usd)}<small> USD</small></div>
+                      <span className="button button-primary">Pagar y entrar</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            }
+          />
+        </ThemeFrame>
+      </div>
+    </div>
+  );
+}
+
+function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; creator: Creator | null; plans: Plan[]; onSaved: () => void }) {
   const [displayName, setDisplayName] = useState(creator?.display_name ?? "");
   const [username, setUsername] = useState(creator?.username ?? "");
   const [category, setCategory] = useState(creator?.category ?? "");
@@ -262,24 +313,24 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
   const [instagram, setInstagram] = useState(creator?.links?.instagram ?? "");
   const [tiktok, setTiktok] = useState(creator?.links?.tiktok ?? "");
   const [x, setX] = useState(creator?.links?.x ?? "");
-  const [telegram, setTelegram] = useState("");
-  const [chatId, setChatId] = useState("");
+  const [tgPublic, setTgPublic] = useState(creator?.links?.telegram ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(creator?.avatar_url ?? null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [previews, setPreviews] = useState<string[]>(creator?.preview_urls ?? []);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const avatarRef = useRef<HTMLInputElement>(null);
   const prevRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!creator || !supabase) return;
-    supabase.rpc("creator_private", { p_creator: creator.id }).then(({ data }) => {
-      const pr = ((data as { telegram_channel: string | null; telegram_chat_id: string | null }[]) ?? [])[0];
-      setTelegram(pr?.telegram_channel ?? "");
-      setChatId(pr?.telegram_chat_id ?? "");
-    });
-  }, [creator]);
+  const avatarShown = useMemo(() => (avatarFile ? URL.createObjectURL(avatarFile) : avatarUrl), [avatarFile, avatarUrl]);
+
+  function currentLinks() {
+    const links: Record<string, string> = {};
+    if (instagram.trim()) links.instagram = instagram.trim();
+    if (tiktok.trim()) links.tiktok = tiktok.trim();
+    if (x.trim()) links.x = x.trim();
+    if (tgPublic.trim()) links.telegram = tgPublic.trim();
+    return links;
+  }
 
   async function addPreviews(files: FileList | null) {
     if (!files || !supabase) return;
@@ -290,13 +341,23 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
       const urls: string[] = [];
       for (const f of Array.from(files).slice(0, room)) urls.push(await uploadPublic(userId, f, "preview"));
       setPreviews((p) => [...p, ...urls]);
-      setMsg({ ok: true, text: "Fotos subidas. Pulsa Guardar para publicarlas." });
+      setMsg({ ok: true, text: "Fotos agregadas. Pulsa Guardar para publicarlas." });
     } catch (e) {
       setMsg({ ok: false, text: errText(e, "No se pudo subir.") });
     } finally {
       setBusy(false);
       if (prevRef.current) prevRef.current.value = "";
     }
+  }
+
+  function move(i: number, d: -1 | 1) {
+    setPreviews((p) => {
+      const j = i + d;
+      if (j < 0 || j >= p.length) return p;
+      const n = [...p];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
   }
 
   async function save(e: React.FormEvent) {
@@ -310,10 +371,6 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
     try {
       let av = avatarUrl;
       if (avatarFile) av = await uploadPublic(userId, avatarFile, "avatar");
-      const links: Record<string, string> = {};
-      if (instagram.trim()) links.instagram = instagram.trim();
-      if (tiktok.trim()) links.tiktok = tiktok.trim();
-      if (x.trim()) links.x = x.trim();
       const payload = {
         profile_id: userId,
         username: uname,
@@ -321,12 +378,10 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
         category: category.trim() || null,
         content_type: contentType,
         bio: bio.trim() || null,
-        telegram_channel: telegram.trim() || null,
-        telegram_chat_id: chatId.trim() || null,
         avatar_url: av,
         avatar_char: displayName.trim().charAt(0).toUpperCase(),
         preview_urls: previews,
-        links,
+        links: currentLinks(),
       };
       const { error } = creator
         ? await supabase.from("creators").update(payload).eq("id", creator.id)
@@ -344,89 +399,190 @@ function ProfileStep({ userId, creator, onSaved }: { userId: string; creator: Cr
     }
   }
 
-  const shown = avatarFile ? URL.createObjectURL(avatarFile) : avatarUrl;
   return (
-    <form className="creator-editor" onSubmit={save}>
-      <div className="ce-avatar-row">
-        <div className="ce-avatar">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {shown ? <img src={shown} alt="Tu foto" /> : <span>{(displayName || "?").charAt(0).toUpperCase()}</span>}
-        </div>
-        <div>
-          <input ref={avatarRef} type="file" accept="image/*" className="ce-file" onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)} />
-          <div className="ce-hint">Foto de perfil cuadrada (JPG/PNG).</div>
-        </div>
-      </div>
+    <div className="creator-editor style-step">
+      <div className="style-layout">
+        <form onSubmit={save}>
+          <p className="ce-intro">
+            <b>Aquí armas tu página de venta.</b> No subes tu contenido: solo unas fotos para presentarte,
+            tus redes y una descripción de lo que hay en tu Telegram. A la derecha ves cómo queda.
+          </p>
 
-      <label className="ce-label">Nombre público</label>
-      <input className="auth-input" placeholder="Tu nombre o marca" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-      <label className="ce-label">Usuario (tu enlace)</label>
-      <input className="auth-input" placeholder="ej. lunavega" value={username} onChange={(e) => setUsername(e.target.value)} />
-      <div className="ce-hint">
-        Tu página será <b>/creador/{slugify(username || displayName) || "usuario"}</b>
-      </div>
-      <label className="ce-label">Tipo de contenido</label>
-      <div className="pay-methods" role="radiogroup" aria-label="Tipo de contenido">
-        <button type="button" role="radio" aria-checked={contentType === "general"} disabled={creator?.status === "active"} className={`pay-method${contentType === "general" ? " on" : ""}`} onClick={() => setContentType("general")}>
-          <b>General</b>
-          <small>Lifestyle, fitness, arte, música, educación… Cobro con tarjeta (Stripe) o cripto.</small>
-        </button>
-        <button type="button" role="radio" aria-checked={contentType === "adult"} disabled={creator?.status === "active"} className={`pay-method${contentType === "adult" ? " on" : ""}`} onClick={() => setContentType("adult")}>
-          <b>Solo adultos (+18)</b>
-          <small>Tu página pide confirmar la edad. Cobro con cripto (y tarjeta cuando se active el procesador +18).</small>
-        </button>
-      </div>
-      {creator?.status === "active" && <p className="ce-help">Para cambiar el tipo de contenido, pídeselo a VYRA.</p>}
-      <label className="ce-label">Categoría</label>
-      <input className="auth-input" placeholder="ej. Lifestyle, Fitness, Cosplay…" value={category} onChange={(e) => setCategory(e.target.value)} />
-      <label className="ce-label">Descripción (qué van a recibir tus suscriptores)</label>
-      <textarea className="auth-input ce-textarea" rows={3} placeholder="Ej.: fotos y videos exclusivos cada semana, chat privado…" value={bio} onChange={(e) => setBio(e.target.value)} />
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="users" /> Quién eres</h3>
+            <div className="ce-avatar-row">
+              <label className="ce-avatar ce-avatar-pick" title="Cambiar foto de perfil">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {avatarShown ? <img src={avatarShown} alt="Tu foto" /> : <span>{(displayName || "?").charAt(0).toUpperCase()}</span>}
+                <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)} aria-label="Foto de perfil" />
+              </label>
+              <div className="ce-hint">Toca el círculo para poner tu foto de perfil (cuadrada, JPG o PNG).</div>
+            </div>
+            <label className="ce-label">Nombre público</label>
+            <input className="auth-input" placeholder="Tu nombre o marca" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <label className="ce-label">Usuario (tu enlace)</label>
+            <input className="auth-input" placeholder="ej. lunavega" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <div className="ce-hint">
+              Tu página será <b>/creador/{slugify(username || displayName) || "usuario"}</b>
+            </div>
+            <label className="ce-label">Categoría</label>
+            <input className="auth-input" placeholder="ej. Lifestyle, Fitness, Cosplay…" value={category} onChange={(e) => setCategory(e.target.value)} />
+            <label className="ce-label">Tipo de página</label>
+            <div className="pay-methods" role="radiogroup" aria-label="Tipo de página">
+              <button type="button" role="radio" aria-checked={contentType === "general"} disabled={creator?.status === "active"} className={`pay-method${contentType === "general" ? " on" : ""}`} onClick={() => setContentType("general")}>
+                <b>General</b>
+                <small>Lifestyle, fitness, arte, música, educación… Cobro con tarjeta (Stripe) o cripto.</small>
+              </button>
+              <button type="button" role="radio" aria-checked={contentType === "adult"} disabled={creator?.status === "active"} className={`pay-method${contentType === "adult" ? " on" : ""}`} onClick={() => setContentType("adult")}>
+                <b>Solo adultos (+18)</b>
+                <small>Tu página pide confirmar la edad. Cobro con cripto (y tarjeta cuando se active el procesador +18).</small>
+              </button>
+            </div>
+            {creator?.status === "active" && <p className="ce-help">Para cambiar el tipo de página, pídeselo a VYRA.</p>}
+          </div>
 
-      <label className="ce-label">Fotos de muestra (públicas, hasta 6, sin desnudos)</label>
-      <div className="preview-grid">
-        {previews.map((u, i) => (
-          <div className="preview-item" key={u}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={u} alt={`Muestra ${i + 1}`} />
-            <button type="button" className="mini-btn danger" onClick={() => setPreviews((p) => p.filter((x) => x !== u))}>
-              Quitar
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="chat" /> Qué vendes</h3>
+            <label className="ce-label">Descripción: qué van a encontrar en tu Telegram</label>
+            <textarea className="auth-input ce-textarea" rows={3} maxLength={600} placeholder="Ej.: mi canal privado con publicaciones toda la semana y chat conmigo los viernes." value={bio} onChange={(e) => setBio(e.target.value)} />
+            <div className="ce-hint">{bio.length}/600</div>
+          </div>
+
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="image" /> Fotos de presentación</h3>
+            <p className="de-help">Hasta 6 fotos públicas para que te conozcan, sin desnudos. La primera es la que más se ve.</p>
+            <div className="preview-grid">
+              {previews.map((u, i) => (
+                <div className="preview-item" key={u}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt={`Foto ${i + 1}`} />
+                  <div className="preview-tools">
+                    <button type="button" className="mini-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Mover antes">
+                      <Icon name="up" size={13} />
+                    </button>
+                    <button type="button" className="mini-btn" disabled={i === previews.length - 1} onClick={() => move(i, 1)} aria-label="Mover después">
+                      <Icon name="down" size={13} />
+                    </button>
+                    <button type="button" className="mini-btn danger" onClick={() => setPreviews((p) => p.filter((x) => x !== u))}>
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {previews.length < 6 && (
+                <label className="preview-add">
+                  <input ref={prevRef} type="file" accept="image/*" multiple disabled={busy} onChange={(e) => addPreviews(e.target.files)} aria-label="Agregar fotos" />
+                  <Icon name="image" size={20} />
+                  <span>{busy ? "Subiendo…" : "Agregar fotos"}</span>
+                </label>
+              )}
+            </div>
+          </div>
+
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="globe" /> Tus redes</h3>
+            <p className="de-help">Aparecen como botones en tu página. Todas son opcionales.</p>
+            <div className="social-inputs">
+              <label><Icon name="instagram" size={16} /><input className="auth-input" placeholder="Instagram @usuario" value={instagram} onChange={(e) => setInstagram(e.target.value)} /></label>
+              <label><Icon name="tiktok" size={16} /><input className="auth-input" placeholder="TikTok @usuario" value={tiktok} onChange={(e) => setTiktok(e.target.value)} /></label>
+              <label><Icon name="x" size={16} /><input className="auth-input" placeholder="X @usuario" value={x} onChange={(e) => setX(e.target.value)} /></label>
+              <label><Icon name="telegram" size={16} /><input className="auth-input" placeholder="Telegram público @usuario (no el privado)" value={tgPublic} onChange={(e) => setTgPublic(e.target.value)} /></label>
+            </div>
+            <div className="ce-hint">Tu canal privado (el que vendes) se pone en el paso 2 y nunca se muestra en tu página.</div>
+          </div>
+
+          <div className="ce-actions">
+            <button className="button button-primary" disabled={busy} type="submit">
+              {busy ? "Guardando…" : creator ? "Guardar y seguir" : "Crear mi página y seguir"} <Icon name="arrow" />
             </button>
           </div>
-        ))}
-      </div>
-      {previews.length < 6 && (
-        <input ref={prevRef} type="file" accept="image/*" multiple className="ce-file" onChange={(e) => addPreviews(e.target.files)} />
-      )}
+          <Msg m={msg} />
+        </form>
 
-      <label className="ce-label">Redes (opcional)</label>
-      <div className="pay-row">
-        <input className="auth-input" placeholder="Instagram @usuario" value={instagram} onChange={(e) => setInstagram(e.target.value)} />
-        <input className="auth-input" placeholder="TikTok @usuario" value={tiktok} onChange={(e) => setTiktok(e.target.value)} />
-        <input className="auth-input" placeholder="X @usuario" value={x} onChange={(e) => setX(e.target.value)} />
+        <LivePreview
+          creator={creator}
+          plans={plans}
+          theme={creator?.theme ?? null}
+          draft={{
+            displayName,
+            username: slugify(username || displayName) || "usuario",
+            category,
+            bio,
+            avatarUrl: avatarShown,
+            links: currentLinks(),
+            previewUrls: previews.slice(0, 3),
+          }}
+        />
       </div>
+    </div>
+  );
+}
 
-      <label className="ce-label">Canal privado de Telegram (lo que recibe quien paga)</label>
-      <input className="auth-input" placeholder="@tucanal o https://t.me/+..." value={telegram} onChange={(e) => setTelegram(e.target.value)} />
-      <label className="ce-label">ID del canal para el bot (opcional, recomendado)</label>
-      <input className="auth-input" placeholder="-100XXXXXXXXXX" value={chatId} onChange={(e) => setChatId(e.target.value)} />
-      <div className="ce-hint">
-        Agrega el bot de VYRA como administrador de tu canal y pega su ID: así cada suscriptor recibe una
-        invitación personal y el bot lo saca solo cuando deja de pagar. ¿No sabes cómo? VYRA te ayuda.
-      </div>
+// ---------- 2. Telegram ----------
 
+function TelegramBox({ creator, onSaved }: { creator: Creator; onSaved: () => void }) {
+  const [telegram, setTelegram] = useState("");
+  const [chatId, setChatId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.rpc("creator_private", { p_creator: creator.id }).then(({ data }) => {
+      const pr = ((data as { telegram_channel: string | null; telegram_chat_id: string | null }[]) ?? [])[0];
+      setTelegram(pr?.telegram_channel ?? "");
+      setChatId(pr?.telegram_chat_id ?? "");
+    });
+  }, [creator.id]);
+
+  async function save() {
+    if (!supabase) return;
+    setMsg(null);
+    if (!telegram.trim()) return setMsg({ ok: false, text: "Pega el enlace de tu canal o grupo privado." });
+    if (chatId.trim() && !/^-?\d{5,}$/.test(chatId.trim())) return setMsg({ ok: false, text: "El ID del canal son solo números (empieza con -100)." });
+    setBusy(true);
+    const { error } = await supabase
+      .from("creators")
+      .update({ telegram_channel: telegram.trim(), telegram_chat_id: chatId.trim() || null })
+      .eq("id", creator.id);
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: errText(error, "No se pudo guardar.") });
+    setMsg({ ok: true, text: "Telegram guardado. Ahora pon tus precios." });
+    onSaved();
+  }
+
+  return (
+    <div className="creator-editor tg-box">
+      <h3 className="de-title"><Icon name="telegram" /> Tu Telegram privado (lo que vendes)</h3>
+      <p className="de-help">
+        Es el canal o grupo al que entra quien paga. Este enlace es secreto: no aparece en tu página, solo lo
+        recibe el comprador después de pagar.
+      </p>
+      <label className="ce-label">Enlace de tu canal o grupo privado</label>
+      <input className="auth-input" placeholder="https://t.me/+AbCdEf… o @tucanal" value={telegram} onChange={(e) => setTelegram(e.target.value)} />
+      <details className="tg-how">
+        <summary>Activar el bot (recomendado): entra quien paga y sale quien deja de pagar</summary>
+        <ol>
+          <li>En Telegram, abre tu canal o grupo y ve a Administradores.</li>
+          <li>Agrega al bot de VYRA como administrador con permiso para invitar y expulsar miembros.</li>
+          <li>Pega aquí abajo el ID de tu canal (empieza con -100). Si no sabes sacarlo, pide el servicio “Bot de acceso automático” y lo hacemos contigo.</li>
+        </ol>
+        <label className="ce-label">ID del canal o grupo</label>
+        <input className="auth-input" placeholder="-100XXXXXXXXXX" value={chatId} onChange={(e) => setChatId(e.target.value)} />
+      </details>
       <div className="ce-actions">
-        <button className="button button-primary" disabled={busy} type="submit">
-          {busy ? "Guardando…" : creator ? "Guardar y seguir" : "Crear mi página y seguir"} <Icon name="arrow" />
+        <button className="button button-primary" type="button" disabled={busy} onClick={save}>
+          {busy ? "Guardando…" : "Guardar mi Telegram"} <Icon name="arrow" />
         </button>
       </div>
       <Msg m={msg} />
-    </form>
+    </div>
   );
 }
 
 // ---------- 2. Planes ----------
 
-function PlansStep({ creatorId, plans, commission, reload, onNext }: { creatorId: string; plans: Plan[]; commission: number; reload: () => Promise<void>; onNext: () => void }) {
+function PlansStep({ creatorId, plans, commission, reload, onNext, canNext }: { creatorId: string; plans: Plan[]; commission: number; reload: () => Promise<void>; onNext: () => void; canNext: boolean }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save(p: Partial<Plan> & { id?: string }) {
@@ -453,10 +609,11 @@ function PlansStep({ creatorId, plans, commission, reload, onNext }: { creatorId
 
   return (
     <div className="creator-editor">
+      <h3 className="de-title">Precios de acceso a tu Telegram</h3>
       <p className="ce-intro">
-        <b>Tú decides cuánto cobras.</b> Pon el precio de cada plan (de $3 a $500 USD) y debajo ves al
-        instante cuánto te llega. A tus suscriptores se les cobra solo cada periodo hasta que cancelen.
-        Lo que mejor funciona: un plan mensual accesible ($5–$15) y uno largo con descuento.
+        <b>Tú decides cuánto cuesta entrar.</b> Pon el precio de cada plan (de $3 a $500 USD) y debajo ves al
+        instante cuánto te llega. Se cobra solo cada periodo hasta que cancelen; si no renuevan, el bot los
+        saca. Lo que mejor funciona: un plan mensual accesible ($5–$15) y uno largo con descuento.
       </p>
       {plans.map((p) => (
         <PlanRow key={p.id} plan={p} commission={commission} onSave={save} />
@@ -466,7 +623,7 @@ function PlansStep({ creatorId, plans, commission, reload, onNext }: { creatorId
           <h3 className="panel-section-title">{plans.length ? "Agregar otro plan" : "Tu primer plan"}</h3>
           <PlanRow
             key={`new-${plans.length}`}
-            plan={{ id: "", name: plans.length ? "" : "Suscripción mensual", description: "", price_usd: 9, interval_days: 30, is_active: true, sort: plans.length }}
+            plan={{ id: "", name: plans.length ? "" : "Acceso mensual", description: "", price_usd: 9, interval_days: 30, is_active: true, sort: plans.length }}
             commission={commission}
             onSave={(p) => save({ ...p, id: undefined })}
           />
@@ -475,9 +632,10 @@ function PlansStep({ creatorId, plans, commission, reload, onNext }: { creatorId
       <Msg m={msg} />
       {plans.some((p) => p.is_active) && (
         <div className="ce-actions">
-          <button type="button" className="button button-primary" onClick={onNext}>
+          <button type="button" className="button button-primary" onClick={onNext} disabled={!canNext}>
             Seguir <Icon name="arrow" />
           </button>
+          {!canNext && <span className="ce-hint">Guarda primero el enlace de tu Telegram (arriba).</span>}
         </div>
       )}
     </div>
@@ -521,7 +679,7 @@ function PlanRow({ plan, commission, onSave }: { plan: Plan; commission: number;
           );
         })()}
       </div>
-      <input className="auth-input" placeholder="Qué incluye (opcional)" value={desc} onChange={(e) => setDesc(e.target.value)} />
+      <input className="auth-input" placeholder="Qué incluye (opcional, ej. canal + grupo de chat)" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <div className="admin-row-form" style={{ margin: 0 }}>
         {plan.id && (
           <label className="ce-hint" style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -543,7 +701,9 @@ function PlanRow({ plan, commission, onSave }: { plan: Plan; commission: number;
 
 // ---------- 3. Identidad ----------
 
-function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; creatorId: string; priv: Private | null; onSaved: () => void }) {
+function IdentityStep({ userId, creatorId, priv, commission, onSaved }: { userId: string; creatorId: string; priv: Private | null; commission: number; onSaved: () => void }) {
+  const [agree, setAgree] = useState(!!priv?.agreement_accepted_at);
+  const pct = Math.round(Number(commission) * 100);
   const [legalName, setLegalName] = useState(priv?.legal_name ?? "");
   const [birthdate, setBirthdate] = useState(priv?.birthdate ?? "");
   const [country, setCountry] = useState(priv?.country ?? "");
@@ -570,6 +730,7 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
     if (age < 18) return setMsg({ ok: false, text: "Debes ser mayor de 18 años." });
     if (!idFile && !priv?.id_doc_path) return setMsg({ ok: false, text: "Sube la foto de tu identificación." });
     if (!selfieFile && !priv?.selfie_path) return setMsg({ ok: false, text: "Sube la selfie con tu identificación." });
+    if (!agree) return setMsg({ ok: false, text: "Acepta el acuerdo de creadoras para continuar." });
     setBusy(true);
     try {
       const id_doc_path = idFile ? await upload(idFile, "id") : priv?.id_doc_path;
@@ -582,6 +743,7 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
         id_doc_path,
         selfie_path,
         kyc_status: "submitted",
+        agreement_accepted_at: priv?.agreement_accepted_at ?? new Date().toISOString(),
       });
       if (error) throw error;
       setMsg({ ok: true, text: "Enviado. VYRA revisará tus documentos." });
@@ -596,8 +758,8 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
   return (
     <form className="creator-editor" onSubmit={save}>
       <p className="ce-intro">
-        Para firmar contrato y pagarte, VYRA necesita confirmar quién eres y que eres mayor de edad. Estos
-        datos son <b>privados</b>: solo los ve el equipo de VYRA y nunca aparecen en tu página.
+        Para pagarte, VYRA necesita confirmar quién eres y que eres mayor de edad. Estos datos son{" "}
+        <b>privados</b>: solo los ve el equipo de VYRA y nunca aparecen en tu página.
       </p>
       {approved && <div className="auth-msg ce-ok">Identidad verificada.</div>}
       {priv?.kyc_status === "rejected" && <div className="auth-msg">Rechazada: {priv.kyc_note ?? "revisa tus documentos"}.</div>}
@@ -617,6 +779,28 @@ function IdentityStep({ userId, creatorId, priv, onSaved }: { userId: string; cr
       <input type="file" accept="image/*,application/pdf" className="ce-file" onChange={(e) => setIdFile(e.target.files?.[0] ?? null)} />
       <label className="ce-label">Selfie sosteniendo tu identificación {priv?.selfie_path && "· ya subida"}</label>
       <input type="file" accept="image/*" className="ce-file" onChange={(e) => setSelfieFile(e.target.files?.[0] ?? null)} />
+
+      <div className="legal-doc" style={{ fontSize: 13, marginTop: 18 }}>
+        <p>
+          <b>Resumen del acuerdo con VYRA</b> (texto completo en{" "}
+          <Link href="/legal/creadoras" target="_blank">Acuerdo de creadoras</Link>):
+        </p>
+        <ul>
+          <li>Tú fijas tus precios. Por cada cobro, VYRA se queda con el <b>{pct}%</b> y tú con el <b>{100 - pct}%</b>.</li>
+          <li>VYRA cobra a tus compradores, les da acceso a tu Telegram con el bot y te deposita lo tuyo.</li>
+          <li>Eres mayor de edad y las fotos de tu página son tuyas (o tienes permiso), con el consentimiento de quien aparezca.</li>
+          <li>Lo que publiques en tu Telegram es tu responsabilidad y debe respetar las Normas de la comunidad.</li>
+          <li>Reembolsos y contracargos se descuentan del saldo. Puedes irte cuando quieras; se te paga lo pendiente.</li>
+        </ul>
+      </div>
+      {priv?.agreement_accepted_at ? (
+        <div className="auth-msg ce-ok">Acuerdo aceptado el {new Date(priv.agreement_accepted_at).toLocaleDateString("es-MX")}.</div>
+      ) : (
+        <label className="age-check">
+          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+          Leí y acepto el Acuerdo de creadoras, los Términos y las Normas de la comunidad.
+        </label>
+      )}
       <div className="ce-actions">
         <button className="button button-primary" disabled={busy} type="submit">
           {busy ? "Enviando…" : "Enviar verificación y seguir"} <Icon name="arrow" />
@@ -716,7 +900,7 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
   return (
     <div className="creator-editor">
       <p className="ce-intro">
-        Tus fans pagan con tarjeta desde cualquier país, en su moneda. De cada cobro VYRA se queda su
+        Tus compradores pagan con tarjeta desde cualquier país, en su moneda. De cada cobro VYRA se queda su
         comisión y el resto es tuyo. Elige cómo quieres recibirlo:
       </p>
 
@@ -860,9 +1044,6 @@ function StyleStep({ userId, creator, plans, onSaved }: { userId: string; creato
     onSaved();
   }
 
-  const active = plans.filter((p) => p.is_active);
-  const sample = active.length ? active : [{ id: "x", name: "Suscripción mensual", price_usd: 9, interval_days: 30 } as Plan];
-
   return (
     <div className="creator-editor style-step">
       <div className="style-layout">
@@ -937,98 +1118,8 @@ function StyleStep({ userId, creator, plans, onSaved }: { userId: string; creato
           <Msg m={msg} />
         </div>
 
-        <div className="style-live">
-          <span className="style-live-label">Vista previa</span>
-          <div className="style-preview">
-            <ThemeFrame theme={t} contained>
-              <CreatorProfile
-                preview
-                c={{
-                  displayName: creator.display_name,
-                  username: creator.username,
-                  category: creator.category ?? "",
-                  bio: creator.bio ?? "",
-                  avatarUrl: creator.avatar_url,
-                  avatarChar: creator.display_name.charAt(0).toUpperCase(),
-                  isVerified: creator.status === "active",
-                  subscribers: 0,
-                  links: creator.links ?? {},
-                  previewUrls: (creator.preview_urls ?? []).slice(0, 3),
-                  theme: t,
-                }}
-                plans={
-                  <div className="plans-grid">
-                    {sample.slice(0, 2).map((p) => (
-                      <div className="plan-card" key={p.id}>
-                        <div className="plan-name">{p.name}</div>
-                        <div className="plan-right">
-                          <div className="plan-price">${Number(p.price_usd)}<small> USD</small></div>
-                          <span className="button button-primary">Suscribirse</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                }
-              />
-            </ThemeFrame>
-          </div>
-        </div>
+        <LivePreview creator={creator} plans={plans} theme={t} />
       </div>
-    </div>
-  );
-}
-
-// ---------- 5. Contrato ----------
-
-function AgreementStep({ creatorId, priv, commission, onSaved }: { creatorId: string; priv: Private | null; commission: number; onSaved: () => void }) {
-  const [ok, setOk] = useState(!!priv?.agreement_accepted_at);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const pct = Math.round(Number(commission) * 100);
-
-  async function accept() {
-    if (!supabase || !ok) return;
-    setBusy(true);
-    const { error } = await supabase
-      .from("creator_private_info")
-      .upsert({ creator_id: creatorId, agreement_accepted_at: new Date().toISOString() });
-    setBusy(false);
-    if (error) return setMsg({ ok: false, text: error.message });
-    setMsg({ ok: true, text: "Contrato aceptado." });
-    onSaved();
-  }
-
-  return (
-    <div className="creator-editor">
-      <div className="legal-doc" style={{ fontSize: 13 }}>
-        <p>
-          <b>Resumen del acuerdo con VYRA</b> (texto completo en{" "}
-          <Link href="/legal/creadoras" target="_blank">Acuerdo de creadoras</Link>):
-        </p>
-        <ul>
-          <li>Tú fijas tus precios. Por cada cobro, VYRA se queda con el <b>{pct}%</b> y tú con el <b>{100 - pct}%</b>.</li>
-          <li>VYRA cobra a tus suscriptores, entrega el acceso a tu canal y te deposita lo tuyo (automático con Stripe, o semanal por PayPal/cripto).</li>
-          <li>Eres mayor de edad, el contenido es tuyo (o tienes permiso para usarlo) y toda persona que aparezca dio su consentimiento.</li>
-          <li>Nada de contenido prohibido (ver las Normas de la comunidad). Reembolsos y contracargos se descuentan del saldo.</li>
-          <li>Puedes irte cuando quieras; se te paga el saldo pendiente.</li>
-        </ul>
-      </div>
-      {priv?.agreement_accepted_at ? (
-        <div className="auth-msg ce-ok">Aceptado el {new Date(priv.agreement_accepted_at).toLocaleDateString("es-MX")}.</div>
-      ) : (
-        <>
-          <label className="age-check">
-            <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-            Leí y acepto el Acuerdo de creadoras, los Términos y la Normas de la comunidad.
-          </label>
-          <div className="ce-actions">
-            <button className="button button-primary" disabled={!ok || busy} type="button" onClick={accept}>
-              {busy ? "Guardando…" : "Aceptar y enviar a revisión"} <Icon name="arrow" />
-            </button>
-          </div>
-        </>
-      )}
-      <Msg m={msg} />
     </div>
   );
 }

@@ -1532,3 +1532,128 @@ body:has(.v-page) .legal-bar {
     animation: none !important;
   }
 }
+
+/* ---------- 02: registro del bot de Telegram ---------- */
+.v-tg {
+  position: absolute;
+  left: 0;
+  right: 8%;
+  bottom: 0;
+  background: #fff;
+  color: #141218;
+  border-radius: 18px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+  padding: 18px;
+}
+.v-tg .v-tag {
+  background: #141218;
+  color: #fff;
+}
+.v-tg-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.v-tg-ava {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2aa3df;
+  color: #fff;
+}
+.v-tg-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.v-tg-log li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f2f6;
+  font-size: 12.5px;
+  color: #5a5560;
+  border-left: 3px solid #2fb57a;
+}
+.v-tg-log li.warn {
+  border-left-color: #e0a526;
+}
+.v-tg-log li.out {
+  border-left-color: #e2546b;
+}
+.v-tg-log li b {
+  display: block;
+  font-size: 13px;
+  color: #141218;
+}
+.v-tg-log li em {
+  font-family: inherit !important;
+  font-style: normal !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: #141218 !important;
+  text-align: right;
+}
+
+/* ---------- Servicios sueltos ---------- */
+.v-svc {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.v-svc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 26px;
+  border-radius: 18px;
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  color: var(--v-text);
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.v-svc-card:hover {
+  border-color: rgba(255, 111, 174, 0.5);
+  transform: translateY(-2px);
+}
+.v-svc-card > svg {
+  color: var(--v-accent);
+}
+.v-svc-card b {
+  font: 600 19px var(--display);
+}
+.v-svc-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--v-muted);
+  flex: 1;
+}
+.v-svc-card span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 1020px) {
+  .v-svc {
+    grid-template-columns: 1fr;
+  }
+  .v-tg {
+    right: 0;
+    padding: 14px;
+  }
+  .v-tg-log li {
+    font-size: 11.5px;
+    padding: 8px 10px;
+  }
+}

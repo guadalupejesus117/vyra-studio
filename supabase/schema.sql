@@ -342,7 +342,7 @@ grant update, delete on public.profiles, public.creators, public.subscriptions, 
 -- ---------- Servicios de la agencia (Platform / Studio / Management) ----------
 create table if not exists public.services (
   id uuid primary key default gen_random_uuid(),
-  area text not null check (area in ('platform','studio','management')),
+  area text not null check (area in ('platform','studio','management','telegram')),
   name text not null,
   description text,
   price_usd numeric,                 -- null = "a cotizar"
@@ -373,7 +373,7 @@ end $$;
 alter table public.services drop constraint if exists services_division_check;
 alter table public.services drop constraint if exists services_area_check;
 alter table public.services add constraint services_area_check
-  check (area in ('platform','studio','management')) not valid;
+  check (area in ('platform','studio','management','telegram')) not valid;
 create unique index if not exists services_area_name_uniq on public.services(area, name);
 alter table public.services enable row level security;
 grant select on public.services to anon, authenticated;
@@ -405,6 +405,10 @@ alter table public.service_requests add column if not exists details text;
 alter table public.service_requests add column if not exists quoted_price_usd numeric;
 alter table public.service_requests add column if not exists admin_note text;
 alter table public.service_requests add column if not exists updated_at timestamptz not null default now();
+-- Los servicios se venden a CUALQUIER persona con cuenta, no solo a creadoras de VYRA:
+-- creator_id es opcional y `contact` guarda cómo localizar al cliente (Telegram, WhatsApp…).
+alter table public.service_requests alter column creator_id drop not null;
+alter table public.service_requests add column if not exists contact text;
 do $$ begin
   update public.service_requests r set requested_by = c.profile_id
     from public.creators c where r.requested_by is null and c.id = r.creator_id;
@@ -430,7 +434,7 @@ alter table public.service_requests alter column status set default 'pending';
 alter table public.service_requests enable row level security;
 grant select, insert, update on public.service_requests to authenticated;
 
--- El creador ve y crea SOLO las solicitudes de su propio perfil de creador.
+-- Cada persona ve y crea SOLO sus propias solicitudes; si la liga a un perfil de creador, debe ser el suyo.
 drop policy if exists "requests_owner_read" on public.service_requests;
 create policy "requests_owner_read" on public.service_requests for select to authenticated
   using (requested_by = auth.uid());
@@ -438,7 +442,8 @@ drop policy if exists "requests_owner_insert" on public.service_requests;
 create policy "requests_owner_insert" on public.service_requests for insert to authenticated
   with check (
     requested_by = auth.uid()
-    and exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid())
+    and (creator_id is null
+         or exists (select 1 from public.creators c where c.id = creator_id and c.profile_id = auth.uid()))
   );
 drop policy if exists "requests_admin_all" on public.service_requests;
 create policy "requests_admin_all" on public.service_requests for all to authenticated
@@ -462,13 +467,22 @@ create trigger protect_request_columns
   before insert or update on public.service_requests
   for each row execute function public.protect_request_columns();
 
+-- Catálogo (dic 2026): VYRA vende acceso a Telegram + servicios de Telegram y edición.
+-- Los servicios viejos de "manejo de redes" y "sesión de fotos" se ocultan (no se borran).
+update public.services set is_active = false
+  where (area, name) in (('studio','Sesión de fotos / producción'), ('management','Gestión mensual de perfil'),
+                         ('management','Estrategia de crecimiento'), ('platform','Configuración de Telegram'),
+                         ('studio','Edición de video (por pieza)'), ('platform','Página pública premium'));
 insert into public.services (area, name, description, price_usd, sort) values
-  ('platform',   'Página pública premium',      'Diseño personalizado de tu página de creador.',          49,  1),
-  ('platform',   'Configuración de Telegram',    'Creamos y conectamos tu canal privado de suscriptores.', 29,  2),
-  ('studio',     'Edición de video (por pieza)', 'Edición profesional de reels, clips o videos largos.',   35,  3),
-  ('studio',     'Sesión de fotos / producción', 'Planeación y producción de contenido.',                  null, 4),
-  ('management', 'Gestión mensual de perfil',    'Publicación, respuestas y estrategia cada mes.',         null, 5),
-  ('management', 'Estrategia de crecimiento',    'Plan de contenido y promoción a 30 días.',               99,  6)
+  ('telegram', 'Bot de acceso automático',          'Conectamos el bot a tu canal o grupo: entra quien paga, sale quien no renueva. Invitaciones de un solo uso.', 29, 1),
+  ('telegram', 'Configuración de canal o grupo',    'Creamos u ordenamos tu canal o grupo privado: permisos, privacidad, reglas y mensaje de bienvenida.',          19, 2),
+  ('telegram', 'Administración mensual de Telegram','Publicamos, moderamos, respondemos con tu tono y cuidamos tu lista de miembros.',                             null, 3),
+  ('telegram', 'Bots a la medida',                  'Bienvenidas, recordatorios de renovación, respuestas automáticas y lo que tu canal necesite.',                 null, 4),
+  ('studio',   'Difuminado de rostros',             'Tapamos o difuminamos caras en tus videos o fotos, la tuya o la de cualquiera que aparezca. Por video.',      15, 5),
+  ('studio',   'Recortes y cortes',                 'Quitamos lo que sobra y lo dejamos en el largo que pidas. Por video.',                                         10, 6),
+  ('studio',   'Edición completa',                  'Ritmo, subtítulos, color y audio limpio, en el formato de cada red. Por pieza.',                               35, 7),
+  ('studio',   'Paquete mensual de edición',        'Varios videos al mes con precio fijo.',                                                                        null, 8),
+  ('platform', 'Diseño de tu página de venta',      'Te armamos tu página con tus fotos, redes y precios, lista para compartir.',                                   49, 9)
 on conflict (area, name) do nothing;
 
 -- ============================================================

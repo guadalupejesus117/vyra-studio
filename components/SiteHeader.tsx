@@ -34,7 +34,7 @@ export default function SiteHeader() {
       >
         <Link href="/explorar">Explorar</Link>
         <Link href="/servicios">Servicios</Link>
-        <Link href="/creadoras">Para creadoras</Link>
+        <Link href="/creadoras">Vender mi Telegram</Link>
         <span className="nav-mobile-only">{authLinks}</span>
       </nav>
       <div className="header-actions">

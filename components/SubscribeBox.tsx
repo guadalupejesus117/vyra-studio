@@ -141,7 +141,7 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
             <div>
               <div className="plan-name">{p.name}</div>
               <div className="plan-sub">
-                {p.description || "Acceso privado"} · se renueva cada {p.intervalDays} días
+                {p.description || "Acceso a mi Telegram privado"} · se renueva cada {p.intervalDays} días
               </div>
               <LocalPrice usd={p.priceUsd} />
             </div>
@@ -156,7 +156,7 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
                 sub?.plan_id === p.id ? <span className="sub-pill"><Icon name="check" size={13} /> Tu plan</span> : null
               ) : (
                 <button className="button button-primary" onClick={() => subscribe(p.id)} disabled={busy || noMethods}>
-                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Suscribirse") : "Entra para suscribirte"} <Icon name="arrow" />
+                  {busy ? "Abriendo pago…" : userId ? (sub ? "Renovar" : "Pagar y entrar") : "Inicia sesión para entrar"} <Icon name="arrow" />
                 </button>
               )}
             </div>

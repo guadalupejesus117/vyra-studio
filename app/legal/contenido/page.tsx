@@ -5,10 +5,12 @@ export const metadata = { title: "Normas de la comunidad — VYRA STUDIO" };
 export default function Page() {
   return (
     <LegalPage title="Normas de la comunidad y derechos de autor">
-      <h3>Qué se puede publicar</h3>
+      <h3>Qué se publica en VYRA</h3>
       <p>
-        Contenido propio de la creadora: detrás de cámaras, tutoriales, rutinas, arte, música, consejos,
-        comunidad privada y similares. La creadora debe ser titular del contenido o tener permiso para usarlo.
+        En VYRA la creadora solo publica su página de venta: unas fotos de presentación, sus redes, una
+        descripción y sus precios. VYRA no aloja el contenido que vende: ese vive en el canal o grupo de
+        Telegram de la creadora, que es responsable de él y debe cumplir estas mismas normas. Las fotos de la
+        página deben ser propias o con permiso para usarlas, y nunca con desnudos.
       </p>
       <h3>Prohibido siempre</h3>
       <p>

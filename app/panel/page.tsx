@@ -149,31 +149,33 @@ export default function Panel() {
 
             {showStudio ? (
               <>
-                <h3 className="panel-section-title">Mi espacio de creadora</h3>
+                <h3 className="panel-section-title">Mi página de venta</h3>
                 <CreatorStats userId={session.userId} />
                 <CreatorEarnings userId={session.userId} />
                 <CreatorStudio userId={session.userId} />
-                <h3 className="panel-section-title">Servicios de Studio y Management</h3>
-                <p className="ce-intro">
-                  Pide edición, producción o gestión de tu perfil. Verás aquí la respuesta y la
-                  cotización.{" "}
-                  <Link className="under-link" href="/servicios">
-                    Ver catálogo de servicios <Icon name="arrow" />
-                  </Link>
-                </p>
-                <ServiceRequests userId={session.userId} />
+
               </>
             ) : (
               isCreator === false && (
                 <div className="panel-empty" style={{ margin: "26px 0" }}>
-                  <b>¿Eres creadora de contenido?</b> Vende suscripciones a tu contenido exclusivo con
-                  VYRA.{" "}
+                  <b>¿Tienes un Telegram privado?</b> Arma tu página y vende el acceso; nuestro bot mete
+                  a quien paga y saca a quien deja de pagar.{" "}
                   <button className="link-btn" onClick={() => setShowStudio(true)}>
-                    Empezar a vender <Icon name="arrow" />
+                    Crear mi página de venta <Icon name="arrow" />
                   </button>
                 </div>
               )
             )}
+
+            <h3 className="panel-section-title" id="servicios">Servicios de VYRA</h3>
+            <p className="ce-intro">
+              Bots y administración de Telegram, difuminado de rostros, recortes y edición de video. Elige el
+              servicio, cuéntanos qué necesitas y te respondemos aquí con fecha y precio.{" "}
+              <Link className="under-link" href="/servicios">
+                Ver precios <Icon name="arrow" />
+              </Link>
+            </p>
+            <ServiceRequests userId={session.userId} />
 
             <h3 className="panel-section-title">Mis suscripciones</h3>
 
@@ -181,7 +183,7 @@ export default function Panel() {
 
             {!loadingSubs && subs.length === 0 && (
               <div className="panel-empty">
-                Aún no tienes suscripciones.{" "}
+                Aún no has comprado acceso a ningún Telegram.{" "}
                 <Link className="under-link" href="/explorar">
                   Explorar creadores <Icon name="arrow" />
                 </Link>

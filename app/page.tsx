@@ -10,32 +10,43 @@ import { EXAMPLES } from "@/lib/examples";
 import { clip, face, img } from "@/lib/media";
 
 const CAPTIONS = [
-  ["Así", "editamos", "tus", "videos"],
-  ["con", "subtítulos", "que", "enganchan"],
-  ["aunque", "lo", "vean", "sin", "sonido"],
+  ["Cortes,", "subtítulos", "y", "ritmo"],
+  ["rostros", "difuminados", "si", "lo", "pides"],
+  ["listo", "para", "publicar"],
 ];
 
 const FAQ = [
   {
-    q: "¿Tengo que firmar un contrato largo?",
-    a: "No. Trabajamos mes a mes. Empiezas con el servicio que necesitas y puedes pausar o cancelar cuando quieras.",
+    q: "¿Tengo que subir mi contenido a VYRA?",
+    a: "No. En VYRA solo subes unas cuantas fotos para presentarte y vender tu acceso. Tu contenido se queda en tu propio Telegram; nosotros nunca lo guardamos ni lo publicamos.",
   },
   {
-    q: "¿Mi contenido sigue siendo mío?",
-    a: "Sí. Tus videos, fotos y cuentas son tuyos. Nosotros solo los editamos, publicamos o administramos con tu permiso.",
+    q: "¿Cómo entra la gente a mi Telegram?",
+    a: "Paga en tu página y nuestro bot le manda al instante una invitación personal de un solo uso. Si alguien la comparte, no le sirve a nadie más.",
   },
   {
-    q: "¿Cómo me pagan mis suscriptores?",
-    a: "Tus fans pagan con tarjeta o con cripto, viendo el precio en su moneda. Tú ves cada venta en tu panel y lo tuyo se deposita a tu cuenta.",
+    q: "¿Qué pasa cuando alguien deja de pagar?",
+    a: "Cuando su suscripción vence y no se renueva, el bot lo saca de tu canal o grupo automáticamente. Tú no tienes que revisar nada.",
   },
   {
-    q: "¿Puedo pedir solo la edición de videos?",
-    a: "Sí. Cada servicio se contrata por separado: edición, manejo de redes o tu página de suscripciones.",
+    q: "¿Puedo contratar solo los bots o la edición, sin vender en VYRA?",
+    a: "Sí. Los servicios (bots y administración de Telegram, edición de video) se contratan por separado, seas creadora en VYRA o no.",
+  },
+  {
+    q: "¿Cómo me pagan?",
+    a: "Tus compradores pagan con tarjeta o con cripto, viendo el precio en su moneda. Tú ves cada venta en tu panel y lo tuyo se deposita a tu cuenta.",
   },
   {
     q: "¿Quién ve mis documentos de identidad?",
     a: "Solo el equipo de VYRA, para verificar que eres mayor de edad y dueña de tu cuenta. Se guardan en un archivo privado y nunca se publican.",
   },
+];
+
+const BOT_LOG: [string, string, string][] = [
+  ["Pago recibido", "Plan mensual · $5 USD", "Invitación personal enviada"],
+  ["Nuevo miembro", "Entró con su invitación", "Acceso hasta el 14 de enero"],
+  ["Invitación reenviada", "Alguien intentó usarla otra vez", "Rechazada: es de un solo uso"],
+  ["Suscripción vencida", "No renovó", "Retirado del canal"],
 ];
 
 function Header() {
@@ -50,11 +61,10 @@ function Header() {
           </span>
         </a>
         <nav className={`v-nav${open ? " open" : ""}`} aria-label="Navegación principal" onClick={() => setOpen(false)}>
-          <a href="#edicion">Edición</a>
-          <a href="#redes">Redes</a>
           <a href="#pagina">Tu página</a>
-          <a href="#trabajo">Demostraciones</a>
-          <Link href="/servicios">Precios</Link>
+          <a href="#telegram">Bots de Telegram</a>
+          <a href="#edicion">Edición</a>
+          <Link href="/servicios">Servicios y precios</Link>
           <Link className="v-nav-mobile" href="/login">
             Iniciar sesión
           </Link>
@@ -64,7 +74,7 @@ function Header() {
             Iniciar sesión
           </Link>
           <Link className="v-btn v-btn-light v-btn-sm" href="/creadoras">
-            Empezar
+            Crear mi página
           </Link>
         </div>
         <button
@@ -92,31 +102,32 @@ export default function Home() {
         {/* ---------- Portada ---------- */}
         <section className="v-hero v-wrap" id="inicio">
           <div className="v-hero-copy">
-            <p className="v-eyebrow">Agencia para creadoras y creadores de contenido</p>
+            <p className="v-eyebrow">Venta de acceso a Telegram y servicios para creadores</p>
             <h1 className="v-h1">
-              Tu contenido, <em>editado</em>, publicado y cobrado.
+              Vende el acceso a tu <em>Telegram privado</em>. El bot hace el resto.
             </h1>
             <p className="v-lead">
-              Editamos tus videos, manejamos tus redes y te armamos tu propia página de suscripciones.
-              Un solo equipo, para que tú solo te preocupes por crear.
+              Armas tu página con unas fotos, tus redes y tus precios. Cuando alguien paga, nuestro bot lo
+              mete a tu canal; cuando se le acaba la suscripción, lo saca. Si quieres, también administramos
+              tu Telegram y editamos tus videos.
             </p>
             <div className="v-actions">
               <Link className="v-btn v-btn-accent" href="/creadoras">
-                Quiero trabajar con VYRA <Icon name="arrow" />
+                Crear mi página gratis <Icon name="arrow" />
               </Link>
-              <a className="v-btn v-btn-ghost" href="#trabajo">
-                Ver demostraciones
-              </a>
+              <Link className="v-btn v-btn-ghost" href="/servicios">
+                Solo quiero un servicio
+              </Link>
             </div>
             <ul className="v-checks">
               <li>
-                <Icon name="check" size={14} /> Sin contrato de permanencia
+                <Icon name="check" size={14} /> Entrada y salida automática con bot
               </li>
               <li>
-                <Icon name="check" size={14} /> Tus fans pagan en su moneda
+                <Icon name="check" size={14} /> Tus compradores pagan en su moneda
               </li>
               <li>
-                <Icon name="check" size={14} /> Tu contenido sigue siendo tuyo
+                <Icon name="check" size={14} /> Tu contenido se queda en tu Telegram
               </li>
             </ul>
           </div>
@@ -125,7 +136,7 @@ export default function Home() {
             <figure className="v-hm-main">
               <LoopVideo src={clip("gimbal")} label="Creadora grabando con su teléfono" />
               <figcaption className="v-pill">
-                <span className="v-rec" /> Grabación vertical 9:16
+                <Icon name="telegram" size={14} /> Acceso a Telegram privado
               </figcaption>
             </figure>
             <figure className="v-hm-side">
@@ -142,164 +153,30 @@ export default function Home() {
                 </div>
               </div>
               <div className="v-hm-plan">
-                <span>Plan mensual</span>
+                <span>Telegram privado · mensual</span>
                 <b>$5 USD</b>
               </div>
-              <small className="v-hm-local">Tu fan lo ve en su moneda: ≈ $90 MXN</small>
-              <span className="v-hm-btn">Suscribirse</span>
+              <small className="v-hm-local">Tu comprador lo ve en su moneda: ≈ $90 MXN</small>
+              <span className="v-hm-btn">Pagar y entrar</span>
             </div>
           </div>
         </section>
 
         <div className="v-band">
           <div className="v-wrap v-band-in">
-            <span>Reels y TikTok</span>
+            <span>Página de venta</span>
             <i />
-            <span>YouTube Shorts</span>
+            <span>Bot de acceso</span>
             <i />
-            <span>Instagram</span>
+            <span>Canales y grupos de Telegram</span>
             <i />
-            <span>Página de suscripciones</span>
+            <span>Administración de Telegram</span>
             <i />
-            <span>Canal privado en Telegram</span>
+            <span>Edición de video</span>
           </div>
         </div>
 
-        {/* ---------- 01 Edición ---------- */}
-        <section className="v-feature v-wrap" id="edicion">
-          <div className="v-feature-media v-phone-stage">
-            <div className="v-phone">
-              <LoopVideo src={clip("hablando")} label="Creadora hablando a la cámara con subtítulos animados" />
-              <div className="v-caps" aria-hidden="true">
-                {CAPTIONS.map((line, li) => (
-                  <p key={li} style={{ animationDelay: `${li * 4}s` }}>
-                    {line.map((w, wi) => (
-                      <span key={wi} style={{ animationDelay: `${li * 4 + wi * 0.45}s` }}>
-                        {w}
-                      </span>
-                    ))}
-                  </p>
-                ))}
-              </div>
-              <div className="v-phone-ui" aria-hidden="true">
-                <i>
-                  <Icon name="heart" size={16} />
-                </i>
-                <i>
-                  <Icon name="chat" size={16} />
-                </i>
-                <i>
-                  <Icon name="share" size={16} />
-                </i>
-              </div>
-              <div className="v-phone-bar" aria-hidden="true">
-                <b />
-              </div>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="v-feature-back" src={img("editTimeline", 900, 640)} alt="" aria-hidden="true" />
-          </div>
-          <div className="v-feature-copy">
-            <p className="v-num">01 · Edición de video y foto</p>
-            <h2 className="v-h2">
-              Videos que la gente <em>sí termina</em> de ver.
-            </h2>
-            <p className="v-text">
-              Nos mandas tus clips como salen del celular. Te los regresamos listos para publicar, con el
-              formato de cada red.
-            </p>
-            <ul className="v-list">
-              <li>
-                <b>Cortes y ritmo</b> pensados para que no se salgan en los primeros segundos.
-              </li>
-              <li>
-                <b>Subtítulos animados</b> palabra por palabra, con tu tipografía y colores.
-              </li>
-              <li>
-                <b>Color y audio</b> corregidos: piel natural, voz limpia, sin ruido de fondo.
-              </li>
-              <li>
-                <b>Rostros difuminados</b> cuando no quieres mostrar tu cara o la de alguien más.
-              </li>
-            </ul>
-            <Link className="v-under" href="/servicios#studio">
-              Ver precios de edición <Icon name="arrow" />
-            </Link>
-          </div>
-        </section>
-
-        {/* ---------- 02 Redes ---------- */}
-        <section className="v-feature v-feature-rev v-wrap" id="redes">
-          <div className="v-feature-media v-social">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="v-social-photo" src={img("socialPlan", 1000, 760)} alt="Planeación de contenido en papel y celular" loading="lazy" />
-            <div className="v-cal" aria-label="Ejemplo de calendario semanal de publicaciones">
-              <div className="v-cal-head">
-                <b>Calendario de la semana</b>
-                <span className="v-tag">Ejemplo</span>
-              </div>
-              <div className="v-cal-grid">
-                {[
-                  ["Lun", "Reel", "Tutorial corto", "a"],
-                  ["Mar", "Historia", "Encuesta", "b"],
-                  ["Mié", "Carrusel", "5 tips", "c"],
-                  ["Jue", "Reel", "Detrás de cámaras", "a"],
-                  ["Vie", "En vivo", "Preguntas", "d"],
-                  ["Sáb", "Historia", "Avance del plan", "b"],
-                  ["Dom", "Descanso", "Respuestas", "e"],
-                ].map(([d, t, s, k]) => (
-                  <div className="v-cal-day" key={d}>
-                    <small>{d}</small>
-                    <span className={`v-cal-post k-${k}`}>
-                      <b>{t}</b>
-                      {s}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="v-report" aria-label="Ejemplo de reporte mensual">
-              <div className="v-cal-head">
-                <b>Reporte mensual</b>
-                <span className="v-tag">Ejemplo</span>
-              </div>
-              <ul>
-                <li>Qué publicaciones funcionaron mejor</li>
-                <li>Seguidores nuevos y alcance</li>
-                <li>Qué repetir y qué cambiar el próximo mes</li>
-              </ul>
-            </div>
-          </div>
-          <div className="v-feature-copy">
-            <p className="v-num">02 · Manejo de redes y crecimiento</p>
-            <h2 className="v-h2">
-              Un plan claro cada semana, <em>no publicaciones al azar</em>.
-            </h2>
-            <p className="v-text">
-              Revisamos tus redes, armamos un calendario contigo y publicamos a tiempo. Cada mes te
-              enseñamos qué funcionó con datos de tus propias cuentas.
-            </p>
-            <ul className="v-list">
-              <li>
-                <b>Diagnóstico inicial</b> de tu perfil, tus horarios y tu contenido.
-              </li>
-              <li>
-                <b>Calendario y publicación</b> de reels, carruseles e historias.
-              </li>
-              <li>
-                <b>Respuesta a tu comunidad</b> en comentarios y mensajes, con tu tono.
-              </li>
-              <li>
-                <b>Reporte mensual</b> sencillo, sin tecnicismos.
-              </li>
-            </ul>
-            <Link className="v-under" href="/servicios#management">
-              Pedir una propuesta <Icon name="arrow" />
-            </Link>
-          </div>
-        </section>
-
-        {/* ---------- 03 Página ---------- */}
+        {/* ---------- 01 Página ---------- */}
         <section className="v-feature v-wrap" id="pagina">
           <div className="v-feature-media v-page-demo">
             <div className="v-browser">
@@ -340,26 +217,26 @@ export default function Home() {
             </div>
           </div>
           <div className="v-feature-copy">
-            <p className="v-num">03 · Tu página de suscripciones</p>
+            <p className="v-num">01 · Tu página de venta</p>
             <h2 className="v-h2">
-              Tu página, tus precios, <em>tu comunidad</em>.
+              Unas fotos, tus redes, <em>tu precio</em>. Listo.
             </h2>
             <p className="v-text">
-              Una página con tu foto, tus muestras y tus planes. Tus fans se suscriben en un minuto y
-              reciben su acceso privado al instante.
+              No subes tu contenido aquí. Subes unas cuantas fotos para presentarte, pones tus redes y
+              decides cuánto cuesta entrar a tu Telegram. Lo armas tú misma desde tu panel, viendo cómo queda.
             </p>
             <ul className="v-list">
               <li>
-                <b>Tú pones el precio</b> en dólares; cada fan lo ve aproximado en su moneda.
+                <b>Fotos de presentación</b>: las que tú quieras mostrar para vender tu acceso.
               </li>
               <li>
-                <b>Tarjeta o cripto</b>, con renovación mensual y cancelación en un clic.
+                <b>Todas tus redes</b> en un solo enlace: Instagram, TikTok, X y tu Telegram público.
               </li>
               <li>
-                <b>Acceso automático</b> a tu canal privado; sale solo cuando deja de pagar.
+                <b>Tú pones el precio</b> en dólares; cada comprador lo ve aproximado en su moneda.
               </li>
               <li>
-                <b>Panel de ganancias</b> con cada venta, tu parte y tu saldo.
+                <b>Tarjeta o cripto</b>, con renovación mensual y un panel con cada venta y tu saldo.
               </li>
             </ul>
             <Link className="v-under" href="/ejemplo/fitness">
@@ -368,7 +245,163 @@ export default function Home() {
           </div>
         </section>
 
+        {/* ---------- 02 Telegram ---------- */}
+        <section className="v-feature v-feature-rev v-wrap" id="telegram">
+          <div className="v-feature-media v-social">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="v-social-photo" src={img("socialFeed", 1000, 760)} alt="Persona revisando su teléfono" loading="lazy" />
+            <div className="v-tg" aria-label="Ejemplo del registro del bot de VYRA en un canal de Telegram">
+              <div className="v-cal-head">
+                <b className="v-tg-title">
+                  <span className="v-tg-ava">
+                    <Icon name="telegram" size={15} />
+                  </span>
+                  Bot de VYRA · tu canal privado
+                </b>
+                <span className="v-tag">Ejemplo</span>
+              </div>
+              <ul className="v-tg-log">
+                {BOT_LOG.map(([t, d, r], i) => (
+                  <li key={t} className={i === 3 ? "out" : i === 2 ? "warn" : "in"}>
+                    <span>
+                      <b>{t}</b>
+                      {d}
+                    </span>
+                    <em>{r}</em>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="v-feature-copy">
+            <p className="v-num">02 · Bots y administración de Telegram</p>
+            <h2 className="v-h2">
+              El bot cuida la puerta de tu canal, <em>día y noche</em>.
+            </h2>
+            <p className="v-text">
+              Conectamos un bot a tu canal o grupo de Telegram. Quien paga entra solo; a quien se le acaba
+              la suscripción, sale solo. Y si no quieres ocuparte de nada, administramos tu Telegram por ti.
+            </p>
+            <ul className="v-list">
+              <li>
+                <b>Entrada automática</b> en cuanto se confirma el pago.
+              </li>
+              <li>
+                <b>Salida automática</b> cuando la suscripción vence y no se renueva.
+              </li>
+              <li>
+                <b>Invitaciones de un solo uso</b>, para que nadie reparta tu enlace.
+              </li>
+              <li>
+                <b>Administración completa</b> si la quieres: publicamos, moderamos y respondemos con tu tono.
+              </li>
+            </ul>
+            <Link className="v-under" href="/servicios#telegram">
+              Ver servicios de Telegram <Icon name="arrow" />
+            </Link>
+          </div>
+        </section>
+
+        {/* ---------- 03 Edición ---------- */}
+        <section className="v-feature v-wrap" id="edicion">
+          <div className="v-feature-media v-phone-stage">
+            <div className="v-phone">
+              <LoopVideo src={clip("hablando")} label="Creadora hablando a la cámara con subtítulos animados" />
+              <div className="v-caps" aria-hidden="true">
+                {CAPTIONS.map((line, li) => (
+                  <p key={li} style={{ animationDelay: `${li * 4}s` }}>
+                    {line.map((w, wi) => (
+                      <span key={wi} style={{ animationDelay: `${li * 4 + wi * 0.45}s` }}>
+                        {w}
+                      </span>
+                    ))}
+                  </p>
+                ))}
+              </div>
+              <div className="v-phone-ui" aria-hidden="true">
+                <i>
+                  <Icon name="heart" size={16} />
+                </i>
+                <i>
+                  <Icon name="chat" size={16} />
+                </i>
+                <i>
+                  <Icon name="share" size={16} />
+                </i>
+              </div>
+              <div className="v-phone-bar" aria-hidden="true">
+                <b />
+              </div>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="v-feature-back" src={img("editTimeline", 900, 640)} alt="" aria-hidden="true" />
+          </div>
+          <div className="v-feature-copy">
+            <p className="v-num">03 · Edición de video</p>
+            <h2 className="v-h2">
+              Tu cara tapada, tus cortes hechos, <em>sin complicarte</em>.
+            </h2>
+            <p className="v-text">
+              Nos mandas tus videos como salen del celular y te los regresamos listos. Para creadoras de
+              VYRA y para cualquier persona o marca que lo necesite.
+            </p>
+            <ul className="v-list">
+              <li>
+                <b>Rostros difuminados</b> o tapados, el tuyo o el de cualquiera que aparezca.
+              </li>
+              <li>
+                <b>Recortes y cortes</b>: quitamos lo que sobra y lo dejamos en el largo que pidas.
+              </li>
+              <li>
+                <b>Edición completa</b> con ritmo, subtítulos, color y audio limpio.
+              </li>
+              <li>
+                <b>Formato para cada red</b>: vertical, cuadrado u horizontal.
+              </li>
+            </ul>
+            <Link className="v-under" href="/servicios#studio">
+              Ver precios de edición <Icon name="arrow" />
+            </Link>
+          </div>
+        </section>
+
         <Showcase />
+
+        {/* ---------- Servicios sueltos ---------- */}
+        <section className="v-section v-wrap" id="servicios">
+          <div className="v-head">
+            <div>
+              <p className="v-eyebrow">Servicios para cualquiera</p>
+              <h2 className="v-h2">
+                ¿Solo quieres <em>el servicio</em>?
+              </h2>
+            </div>
+            <p className="v-text">
+              No necesitas vender en VYRA para contratarnos. Si ya tienes tu canal o tus videos, te ayudamos
+              con lo que te falte.
+            </p>
+          </div>
+          <div className="v-svc">
+            <Link href="/servicios#telegram" className="v-svc-card">
+              <Icon name="bolt" size={22} />
+              <b>Bots y automatización</b>
+              <p>Conectamos bots a tu Telegram: entrada al pagar, salida al vencer, mensajes de bienvenida.</p>
+              <span>Ver precios <Icon name="arrow" size={15} /></span>
+            </Link>
+            <Link href="/servicios#telegram" className="v-svc-card">
+              <Icon name="telegram" size={22} />
+              <b>Administración de Telegram</b>
+              <p>Llevamos tu canal o grupo por ti: publicaciones, moderación, miembros y privacidad.</p>
+              <span>Ver precios <Icon name="arrow" size={15} /></span>
+            </Link>
+            <Link href="/servicios#studio" className="v-svc-card">
+              <Icon name="film" size={22} />
+              <b>Edición de video</b>
+              <p>Difuminado de rostros, recortes, cortes y edición completa, por pieza o por paquete.</p>
+              <span>Ver precios <Icon name="arrow" size={15} /></span>
+            </Link>
+          </div>
+        </section>
 
         {/* ---------- Ejemplos ---------- */}
         <section className="v-section v-wrap" id="ejemplos">
@@ -409,32 +442,32 @@ export default function Home() {
         <section className="v-section v-wrap" id="proceso">
           <div className="v-head">
             <div>
-              <p className="v-eyebrow">Cómo trabajamos</p>
+              <p className="v-eyebrow">Cómo funciona</p>
               <h2 className="v-h2">
-                De la primera llamada <em>a tu primer cobro</em>.
+                De crear tu página <em>a tu primer cobro</em>.
               </h2>
             </div>
           </div>
           <ol className="v-steps">
             <li>
               <span>01</span>
-              <b>Diagnóstico</b>
-              <p>Revisamos tus redes, tu contenido y lo que ya vendes. Te decimos qué mejorar primero.</p>
+              <b>Armas tu página</b>
+              <p>Unas fotos para presentarte, tus redes y tus precios. La ves en vivo mientras la armas.</p>
             </li>
             <li>
               <span>02</span>
-              <b>Tu página y tus planes</b>
-              <p>Armamos tu página con tu imagen. Tú decides cuánto cuesta cada plan.</p>
+              <b>Conectas tu Telegram</b>
+              <p>Agregas nuestro bot a tu canal o grupo. Si no sabes cómo, lo hacemos contigo.</p>
             </li>
             <li>
               <span>03</span>
-              <b>Contenido y crecimiento</b>
-              <p>Editamos tus videos, publicamos por ti y medimos qué funciona cada mes.</p>
+              <b>Compartes tu enlace</b>
+              <p>Lo pones en tu Instagram, TikTok o X. Quien paga entra solo a tu Telegram.</p>
             </li>
             <li>
               <span>04</span>
               <b>Cobras cada mes</b>
-              <p>Tus fans pagan en su moneda y tú ves cada venta en tu panel.</p>
+              <p>Ves cada venta en tu panel. Quien deja de pagar, sale solo.</p>
             </li>
           </ol>
         </section>
@@ -472,11 +505,11 @@ export default function Home() {
           <div className="v-cta-in" style={{ backgroundImage: `url(${img("estudio", 1600, 800)})` }}>
             <div className="v-cta-copy">
               <h2 className="v-h2">
-                ¿Creas contenido? <em>Hablemos</em> de tu siguiente paso.
+                ¿Tienes un Telegram privado? <em>Empieza a venderlo</em>.
               </h2>
-              <p>Crea tu cuenta gratis, arma tu página y pide la edición o el manejo de redes que necesites.</p>
+              <p>Crea tu cuenta gratis, arma tu página y conecta tu canal. O pide solo el servicio que necesites.</p>
               <Link className="v-btn v-btn-light" href="/creadoras">
-                Empezar con VYRA <Icon name="arrow" />
+                Crear mi página <Icon name="arrow" />
               </Link>
             </div>
           </div>
@@ -492,7 +525,7 @@ export default function Home() {
         </a>
         <nav>
           <Link href="/servicios">Servicios y precios</Link>
-          <Link href="/creadoras">Para creadoras</Link>
+          <Link href="/creadoras">Vender mi Telegram</Link>
           <Link href="/explorar">Explorar</Link>
           <Link href="/login">Iniciar sesión</Link>
         </nav>

@@ -53,8 +53,10 @@ type RequestRow = {
   quoted_price_usd: number | null;
   admin_note: string | null;
   created_at: string;
+  contact: string | null;
   services: { name: string } | null;
   creators: { display_name: string; username: string } | null;
+  profiles: { email: string } | null;
 };
 type SubRow = {
   id: string;
@@ -111,7 +113,7 @@ export default function AdminPage() {
         .order("created_at", { ascending: false }),
       sb
         .from("service_requests")
-        .select("id, details, status, quoted_price_usd, admin_note, created_at, services(name), creators(display_name, username)")
+        .select("id, details, contact, status, quoted_price_usd, admin_note, created_at, services(name), creators(display_name, username), profiles(email)")
         .order("created_at", { ascending: false }),
       sb.from("services").select("id, area, name, description, price_usd, is_active, sort").order("sort"),
       sb
@@ -863,11 +865,14 @@ function RequestEditor({
     <div className="sub-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
       <div>
         <div className="sub-name">
-          {r.services?.name ?? "Servicio"} · {r.creators?.display_name ?? "—"}
+          {r.services?.name ?? "Servicio"} · {r.creators?.display_name ?? r.profiles?.email ?? "Cliente"}
+          {!r.creators && <span className="sub-badge" style={{ marginLeft: 8 }}>Cliente externo</span>}
         </div>
         <div className="sub-meta">
           {d(r.created_at)} · {REQUEST_STATUS_LABEL[r.status] ?? r.status}
           {r.details && ` · “${r.details}”`}
+          {r.contact && ` · Contacto: ${r.contact}`}
+          {r.creators && r.profiles?.email && ` · ${r.profiles.email}`}
         </div>
       </div>
       <div className="admin-row-form" style={{ margin: 0 }}>
