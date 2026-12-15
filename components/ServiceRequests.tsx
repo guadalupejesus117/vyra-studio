@@ -37,7 +37,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
       supabase.from("creators").select("id").eq("profile_id", userId).maybeSingle(),
       supabase
         .from("services")
-        .select("id, area, name, description, price_usd, is_active, sort")
+        .select("id, area, name, description, price_usd, price_unit, is_active, sort")
         .eq("is_active", true)
         .order("sort"),
       supabase
@@ -104,7 +104,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
                 .filter((s) => s.area === a)
                 .map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} · {priceLabel(s.price_usd)}
+                    {s.name} · {priceLabel(s.price_usd, s.price_unit)}
                   </option>
                 ))}
             </optgroup>

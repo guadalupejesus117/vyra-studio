@@ -1,7 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import LoopVideo from "@/components/LoopVideo";
-import { getServices, priceLabel, type Area } from "@/lib/services";
+import { ALL_ACCESS_NAME, getServices, priceLabel, unitLabel, type Area } from "@/lib/services";
 import { clip, img } from "@/lib/media";
 import Icon from "@/components/Icon";
 
@@ -50,14 +50,16 @@ const AREAS: {
         Tu página <em>de venta</em>
       </>
     ),
-    text: "Crear tu página para vender el acceso a tu Telegram es gratis y la armas tú. Si prefieres que la hagamos nosotros, también se puede.",
-    includes: ["Tus fotos de presentación", "Todas tus redes", "Tú pones el precio", "Tarjeta o cripto", "Panel de ganancias"],
+    text: "Dos formas de tener tu página. Vender con VYRA no tiene mensualidad: solo pagas una comisión cuando vendes, y el bot cuida tu Telegram. Si solo quieres tu página con tus fotos y redes, sin cobros, es la básica de $5 al mes.",
+    includes: ["Vender con VYRA: sin mensualidad, comisión por venta", "Cobro automático y bot de Telegram", "Básica: $5 al mes, fotos, redes y enlaces", "Panel para armarla tú misma"],
     media: { kind: "img", src: img("heroTelefono", 1000, 750), alt: "Creadora grabándose con su teléfono" },
   },
 ];
 
 export default async function Servicios() {
-  const services = await getServices();
+  const all = await getServices();
+  const total = all.find((s) => s.name === ALL_ACCESS_NAME) ?? null;
+  const services = all.filter((s) => s.name !== ALL_ACCESS_NAME);
   return (
     <div className="v-page">
       <SiteHeader />
@@ -90,6 +92,34 @@ export default async function Servicios() {
           <img className="sv-hero-img" src={img("editMonitor", 1100, 880)} alt="Edición de video en una computadora" />
         </section>
 
+        {total && (
+          <section className="sv-total" id="acceso-total">
+            <div>
+              <p className="v-eyebrow">Plan todo incluido</p>
+              <h2 className="v-h2">
+                {total.name}, <em>sin pagar por separado</em>.
+              </h2>
+              <p className="v-text">{total.description}</p>
+              <ul className="sv-includes">
+                <li>Página de venta con cobro automático</li>
+                <li>Bot de acceso y bots a la medida</li>
+                <li>Administración de tu Telegram</li>
+                <li>Difuminado de rostros</li>
+                <li>Recortes y cortes</li>
+                <li>Edición completa</li>
+              </ul>
+              <p className="sv-total-note">La cantidad de videos al mes la acordamos contigo al empezar.</p>
+            </div>
+            <div className="sv-total-price">
+              <strong>${Number(total.price_usd)}</strong>
+              <span>USD al mes</span>
+              <Link className="v-btn v-btn-accent" href={PEDIR}>
+                Quiero el acceso total <Icon name="arrow" />
+              </Link>
+            </div>
+          </section>
+        )}
+
         {AREAS.map((a) => {
           const list = services.filter((s) => s.area === a.key);
           return (
@@ -120,7 +150,7 @@ export default async function Servicios() {
                       </div>
                       <div className="sv-price">
                         <strong>{priceLabel(s.price_usd)}</strong>
-                        {s.price_usd !== null && <small>precio base</small>}
+                        {s.price_usd !== null && <small>{unitLabel(s.price_unit)}</small>}
                       </div>
                     </div>
                   ))}
