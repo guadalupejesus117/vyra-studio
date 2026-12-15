@@ -367,6 +367,9 @@ do $$ begin
   end if;
   if exists (select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='active') then
     execute $q$update public.services set is_active = coalesce(active, true)$q$;
+    -- Se copia UNA sola vez: luego se renombra para que volver a correr este archivo
+    -- no reactive servicios que el admin ocultó.
+    execute 'alter table public.services rename column active to active_legacy';
   end if;
 end $$;
 -- Reglas viejas de `services` (division en MAYÚSCULAS, obligatoria) ya no aplican: se quitan.
