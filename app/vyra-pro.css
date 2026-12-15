@@ -1503,8 +1503,16 @@ body:has(.v-page) .legal-bar {
     height: 470px;
   }
   .v-hm-card {
-    width: 230px;
+    width: 220px;
     padding: 12px;
+    bottom: -8px;
+  }
+  .v-hm-side {
+    top: 16px;
+    width: 44%;
+  }
+  .v-hm-local {
+    display: none;
   }
   .v-phone-stage {
     height: 520px;
