@@ -36,7 +36,10 @@ export function unitLabel(unit?: string | null) {
   return unit === "mes" ? "por mes" : unit === "unico" ? "pago único" : "precio base";
 }
 
+export const ALL_ACCESS_NAME = "Acceso total";
+
 export const SAMPLE_SERVICES: Service[] = [
+  { id: "s0", area: "platform", name: "Acceso total", description: "Todo incluido sin pagar por separado: tu página para vender con cobro y bot de Telegram, administración de tu Telegram, bots a la medida, difuminado de rostros, recortes y edición completa.", price_usd: 100, price_unit: "mes", is_active: true, sort: 0 },
   { id: "s1", area: "telegram", name: "Bot de acceso automático", description: "Conectamos el bot a tu canal o grupo: entra quien paga, sale quien no renueva. Invitaciones de un solo uso.", price_usd: 29, price_unit: "unico", is_active: true, sort: 1 },
   { id: "s2", area: "telegram", name: "Configuración de canal o grupo", description: "Creamos u ordenamos tu canal o grupo privado: permisos, privacidad, reglas y mensaje de bienvenida.", price_usd: 19, price_unit: "unico", is_active: true, sort: 2 },
   { id: "s3", area: "telegram", name: "Administración mensual de Telegram", description: "Publicamos, moderamos, respondemos con tu tono y cuidamos tu lista de miembros.", price_usd: null, is_active: true, sort: 3 },

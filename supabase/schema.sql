@@ -502,6 +502,9 @@ update public.services set price_usd = null, description = 'Difuminado de rostro
   where area = 'studio' and name = 'Paquete mensual de edición' and description = 'Varios videos al mes con precio fijo.';
 update public.services set price_unit = 'mes' where area = 'platform' and name = 'Página de venta básica' and price_unit is null;
 update public.services set is_active = false where area = 'platform' and name = 'Diseño de tu página de venta';
+insert into public.services (area, name, description, price_usd, price_unit, sort) values
+  ('platform', 'Acceso total', 'Todo incluido sin pagar por separado: tu página para vender con cobro y bot de Telegram, administración de tu Telegram, bots a la medida, difuminado de rostros, recortes y edición completa.', 100, 'mes', 0)
+on conflict (area, name) do nothing;
 
 -- ============================================================
 -- HAZTE ADMIN (una sola vez). Cambia el correo por el tuyo y ejecuta
