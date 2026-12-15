@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
+import LoopVideo from "@/components/LoopVideo";
+import { clip, img } from "@/lib/media";
 
-// "Nuestro trabajo": muestras interactivas de lo que hace el estudio de VYRA.
-// Las 4 demos usan arte original de ejemplo (public/portfolio). Los trabajos reales
-// los sube el dueño desde /admin (Portafolio) y aparecen abajo automáticamente.
+// "Demostraciones": muestras interactivas de lo que hace el estudio de VYRA, hechas con
+// fotos y videos de stock con licencia libre (lib/media.ts). Los trabajos reales los sube
+// el dueño desde /admin (Portafolio) y aparecen abajo automáticamente.
 
 type Item = {
   id: string;
@@ -42,6 +44,14 @@ function BeforeAfter({ before, after, beforeFilter, label }: { before: string; a
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={before} alt={label ? `${label} (antes)` : "Antes"} loading="lazy" draggable={false} style={beforeFilter ? { filter: beforeFilter } : undefined} />
       </div>
+      <BaControls pos={pos} setPos={setPos} />
+    </div>
+  );
+}
+
+function BaControls({ pos, setPos }: { pos: number; setPos: (n: number) => void }) {
+  return (
+    <>
       <div className="ba-line" aria-hidden="true"><span><Icon name="compare" size={18} /></span></div>
       <span className="ba-tag ba-l">ANTES</span>
       <span className="ba-tag ba-r">DESPUÉS</span>
@@ -53,6 +63,19 @@ function BeforeAfter({ before, after, beforeFilter, label }: { before: string; a
         onChange={(e) => setPos(Number(e.target.value))}
         aria-label="Desliza para comparar antes y después"
       />
+    </>
+  );
+}
+
+// Corrección de color sobre video real: la mitad "antes" es el mismo video visto a
+// través de un filtro que imita la imagen plana de un celular sin editar.
+function ColorGrade() {
+  const [pos, setPos] = useState(50);
+  return (
+    <div className="ba ba-video" style={{ ["--pos" as string]: `${pos}%` }}>
+      <LoopVideo src={clip("vestido")} label="Video de demostración con corrección de color" />
+      <div className="ba-flat" aria-hidden="true" />
+      <BaControls pos={pos} setPos={setPos} />
     </div>
   );
 }
@@ -63,10 +86,10 @@ function FaceBlur() {
     <div className="fb">
       <div className="fb-move">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/portfolio/retrato.svg" alt="Ejemplo de video con rostro difuminado" loading="lazy" />
+        <img src={img("retrato", 900, 980)} alt="Retrato de demostración con el rostro difuminado" loading="lazy" />
         <div className={`fb-box${on ? " on" : ""}`} aria-hidden="true">
           <div className="fb-blur" />
-          <span className="fb-label">ROSTRO · SEGUIMIENTO</span>
+          <span className="fb-label">ROSTRO DIFUMINADO</span>
         </div>
       </div>
       <button type="button" className="fb-toggle" onClick={() => setOn(!on)} aria-pressed={on}>
@@ -76,56 +99,50 @@ function FaceBlur() {
   );
 }
 
-const WORDS = ["Así", "edito", "mis", "videos", "con", "subtítulos", "que", "enganchan"];
-
-function Captions() {
+function Formats() {
+  const [f, setF] = useState<"v" | "s" | "h">("v");
+  const names = { v: "9:16 · Reels y TikTok", s: "1:1 · Feed", h: "16:9 · YouTube" };
   return (
-    <div className="reel">
-      <div className="reel-bg" />
-      <div className="reel-top">
-        <span className="rec-dot">REC</span>
-        <span>9:16</span>
+    <div className="fmt">
+      <div className="fmt-stage">
+        <div className={`fmt-frame fmt-${f}`}>
+          <LoopVideo src={clip("tripode")} label="El mismo video recortado para cada red" />
+        </div>
       </div>
-      <div className="reel-caps" aria-label="Ejemplo de subtítulos animados">
-        {WORDS.map((w, i) => (
-          <span key={i} style={{ animationDelay: `${i * 0.45}s` }}>
-            {w}
-          </span>
+      <div className="fmt-tabs" role="tablist" aria-label="Formato">
+        {(Object.keys(names) as (keyof typeof names)[]).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={f === k} className={f === k ? "on" : ""} onClick={() => setF(k)}>
+            {names[k]}
+          </button>
         ))}
       </div>
-      <div className="reel-side" aria-hidden="true">
-        <i><Icon name="heart" size={14} /></i>
-        <i><Icon name="chat" size={14} /></i>
-        <i><Icon name="share" size={14} /></i>
-      </div>
-      <div className="reel-bar" aria-hidden="true"><b /></div>
     </div>
   );
 }
+
+const THUMBS = ["fit2", "estudio", "heroTelefono", "art2", "music3", "fit4"] as const;
 
 function Timeline() {
   return (
     <div className="tl" aria-label="Ejemplo de línea de tiempo de edición">
       <div className="tl-view">
-        <div className="tl-frame f1" />
-        <div className="tl-frame f2" />
-        <div className="tl-frame f3" />
-        <span className="tl-time">00:12 / 00:30</span>
+        <LoopVideo src={clip("aro")} label="Vista previa del video en edición" className="tl-video" />
+        <span className="tl-time">00:06 / 00:30</span>
+        <span className="tl-safe" aria-hidden="true" />
       </div>
       <div className="tl-tracks">
         <div className="tl-track v">
-          <i style={{ width: "28%" }} />
-          <i style={{ width: "18%" }} />
-          <i style={{ width: "34%" }} />
-          <i style={{ width: "14%" }} />
+          {THUMBS.map((k, i) => (
+            <i key={k} style={{ width: `${[18, 14, 20, 16, 14, 18][i]}%`, backgroundImage: `url(${img(k, 160, 90)})` }} />
+          ))}
         </div>
         <div className="tl-track t">
-          <i style={{ width: "40%", marginLeft: "8%" }} />
-          <i style={{ width: "30%" }} />
+          <i style={{ width: "26%", marginLeft: "6%" }}>Subtítulos</i>
+          <i style={{ width: "30%" }}>Texto: 3 tips</i>
         </div>
         <div className="tl-track a">
-          <svg viewBox="0 0 200 20" preserveAspectRatio="none">
-            <path d="M0 10 Q5 2 10 10 T20 10 T30 10 T40 10 T50 10 T60 10 T70 10 T80 10 T90 10 T100 10 T110 10 T120 10 T130 10 T140 10 T150 10 T160 10 T170 10 T180 10 T190 10 T200 10" />
+          <svg viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true">
+            <path d={Array.from({ length: 100 }, (_, i) => `M${i * 4} ${12 - (3 + ((i * 37) % 9))} V${12 + 3 + ((i * 53) % 8)}`).join(" ")} />
           </svg>
         </div>
         <span className="tl-head" />
@@ -151,51 +168,47 @@ export default function Showcase({ inner = false }: { inner?: boolean }) {
   }, []);
 
   return (
-    <section className={`showcase${inner ? "" : " section-wrap"}`} id="trabajo">
-      <div className="section-heading">
+    <section className={`showcase v-section${inner ? "" : " v-wrap"}`} id="trabajo">
+      <div className="v-head">
         <div>
-          <div className="section-kicker">NUESTRO TRABAJO</div>
-          <h2>
-            Lo que hacemos
-            <br />
-            <span className="muted">con tu contenido.</span>
+          <p className="v-eyebrow">Demostraciones</p>
+          <h2 className="v-h2">
+            Tócalo y compara <em>antes y después</em>.
           </h2>
         </div>
-        <p>Tócalo y juega: así se ven los videos y fotos que entrega el estudio de VYRA.</p>
+        <p className="v-text">
+          Así trabajamos el material que nos mandas. Estas demos usan videos y fotos de stock con licencia
+          libre; los trabajos de clientes se muestran abajo cuando ellos lo autorizan.
+        </p>
       </div>
 
       <div className="sc-grid">
         <Tilt className="sc-wide">
-          <BeforeAfter
-            before="/portfolio/escena.svg"
-            after="/portfolio/escena.svg"
-            beforeFilter="saturate(.25) brightness(.78) contrast(.85)"
-            label="Corrección de color"
-          />
+          <ColorGrade />
           <div className="sc-cap">
-            <b>Color y luz profesional</b>
-            <small>Desliza: del video plano del celular a un acabado de cine.</small>
+            <b>Color y luz</b>
+            <small>Desliza la línea: a la izquierda, el video plano como sale del celular; a la derecha, corregido.</small>
           </div>
         </Tilt>
         <Tilt>
           <FaceBlur />
           <div className="sc-cap">
             <b>Rostro difuminado</b>
-            <small>Ocultamos caras (tuyas o de otros) con seguimiento cuadro por cuadro.</small>
+            <small>Ocultamos caras, tatuajes o placas cuando no quieres que se vean.</small>
           </div>
         </Tilt>
         <Tilt>
-          <Captions />
+          <Formats />
           <div className="sc-cap">
-            <b>Subtítulos que enganchan</b>
-            <small>Reels y TikToks con texto animado palabra por palabra.</small>
+            <b>Un video, cada red</b>
+            <small>Entregamos versiones vertical, cuadrada y horizontal sin cortar lo importante.</small>
           </div>
         </Tilt>
         <Tilt className="sc-wide">
           <Timeline />
           <div className="sc-cap">
             <b>Edición completa</b>
-            <small>Cortes, ritmo, música, transiciones y versiones para cada red.</small>
+            <small>Cortes, ritmo, música, textos y transiciones, revisados contigo antes de publicar.</small>
           </div>
         </Tilt>
       </div>
