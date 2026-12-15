@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import Showcase from "@/components/Showcase";
 import LazyScene from "@/components/LazyScene";
 import Icon from "@/components/Icon";
+import BrandMark from "@/components/BrandMark";
+import { EXAMPLES } from "@/lib/examples";
 
 export default function Home() {
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function Home() {
 
       <header className="site-header">
         <a className="brand" href="#inicio" aria-label="VYRA STUDIO inicio">
-          <span className="brand-mark">V</span>
+          <BrandMark animated />
           <span>
             VYRA <b>STUDIO</b>
           </span>
@@ -181,7 +183,7 @@ export default function Home() {
                       <i />
                     </div>
                     <div className="back-logo">
-                      <span className="brand-mark">V</span>VYRA
+                      <BrandMark size={30} />VYRA
                     </div>
                     <div className="back-tag">STUDIO</div>
                   </div>
@@ -214,7 +216,7 @@ export default function Home() {
                             </div>
                             <div className="ui-btn">Suscribirse</div>
                           </div>
-                          <div className="ui-note">+1,200 creadores en el mundo</div>
+                          <div className="ui-note">Vista de ejemplo de la app</div>
                         </div>
                         <div className="ui-slide">
                           <div className="ui-topbar">
@@ -279,7 +281,7 @@ export default function Home() {
                             </div>
                             <div className="ui-btn">Suscribirse</div>
                           </div>
-                          <div className="ui-note">+1,200 creadores en el mundo</div>
+                          <div className="ui-note">Vista de ejemplo de la app</div>
                         </div>
                       </div>
                       <div className="screen-glare" />
@@ -458,6 +460,39 @@ export default function Home() {
 
         <Showcase />
 
+        <section className="examples section-wrap" id="ejemplos">
+          <div className="section-heading">
+            <div>
+              <div className="section-kicker">PÁGINAS DE EJEMPLO</div>
+              <h2>
+                Así se vería
+                <br />
+                <span className="muted">tu página en VYRA.</span>
+              </h2>
+            </div>
+            <p>
+              Tres muestras con estilos distintos. No son creadoras reales: son plantillas para que
+              veas portada, galería y planes antes de abrir la tuya.
+            </p>
+          </div>
+          <div className="ex-grid">
+            {EXAMPLES.map((e) => (
+              <Link key={e.slug} href={`/ejemplo/${e.slug}`} className="ex-card">
+                <span className="ex-cover" style={{ backgroundImage: `url(${e.profile.theme?.cover_url})` }} />
+                <span className="ex-tag">Ejemplo</span>
+                <span className="ex-avatar" style={{ background: e.profile.theme?.accent }}>{e.profile.avatarChar}</span>
+                <b>{e.label}</b>
+                <small>
+                  {e.plans.length} {e.plans.length === 1 ? "plan" : "planes"} · desde ${Math.min(...e.plans.map((p) => p.priceUsd))} USD
+                </small>
+                <span className="ex-link">
+                  Ver ejemplo <Icon name="arrow" size={14} />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <section className="process section-wrap" id="proceso">
           <div className="section-heading">
             <div>
@@ -561,7 +596,7 @@ export default function Home() {
 
       <footer className="site-footer">
         <a className="brand" href="#inicio">
-          <span className="brand-mark">V</span>
+          <BrandMark />
           <span>
             VYRA <b>STUDIO</b>
           </span>

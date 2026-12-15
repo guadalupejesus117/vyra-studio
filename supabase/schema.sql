@@ -879,3 +879,84 @@ where profile_id is null
 update public.plans set is_active = false
 where creator_id in (select id from public.creators
                      where profile_id is null and username in ('luna','aria','neo','mia','kai','vera'));
+
+-- ============================================================
+-- Fase 10: estadísticas para gráficas (panel de creadora y admin)
+-- Todo se calcula con datos reales; sin datos, regresa ceros.
+-- Días y meses en hora de Ciudad de México.
+-- ============================================================
+create or replace function public.creator_stats(p_creator uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  tz constant text := 'America/Mexico_City';
+  today date := (now() at time zone tz)::date;
+  m0 date := date_trunc('month', today)::date - interval '11 months';
+  res jsonb;
+begin
+  if not (public.is_privileged() or exists (select 1 from public.creators where id = p_creator and profile_id = auth.uid())) then
+    raise exception 'sin permiso';
+  end if;
+  select jsonb_build_object(
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('d', d::date, 'gross', coalesce(x.gross,0), 'net', coalesce(x.net,0), 'n', coalesce(x.n,0)) order by d), '[]')
+              from generate_series(today - 29, today, interval '1 day') d
+              left join (select (created_at at time zone tz)::date dd, sum(amount_usd) gross, sum(creator_net_usd) net, count(*) n
+                           from public.payments where creator_id = p_creator and status = 'paid' group by 1) x on x.dd = d::date),
+    'monthly', (select coalesce(jsonb_agg(jsonb_build_object('m', to_char(m, 'YYYY-MM'), 'gross', coalesce(x.gross,0), 'net', coalesce(x.net,0), 'n', coalesce(x.n,0),
+                                                            'new', coalesce(a.n,0), 'lost', coalesce(b.n,0)) order by m), '[]')
+              from generate_series(m0, today, interval '1 month') m
+              left join (select date_trunc('month', created_at at time zone tz) mm, sum(amount_usd) gross, sum(creator_net_usd) net, count(*) n
+                           from public.payments where creator_id = p_creator and status = 'paid' group by 1) x on x.mm = m
+              left join (select date_trunc('month', started_at at time zone tz) mm, count(*) n
+                           from public.subscriptions where creator_id = p_creator group by 1) a on a.mm = m
+              left join (select date_trunc('month', ends_at at time zone tz) mm, count(*) n
+                           from public.subscriptions where creator_id = p_creator and status <> 'active' group by 1) b on b.mm = m),
+    'active', (select count(*) from public.subscriptions where creator_id = p_creator and status = 'active' and ends_at > now()),
+    'by_plan', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'n', coalesce(x.n,0), 'gross', coalesce(x.gross,0)) order by coalesce(x.gross,0) desc), '[]')
+                from public.plans pl
+                left join (select s.plan_id, count(*) n, sum(p.amount_usd) gross
+                             from public.payments p join public.subscriptions s on s.id = p.subscription_id
+                            where p.creator_id = p_creator and p.status = 'paid' group by 1) x on x.plan_id = pl.id
+                where pl.creator_id = p_creator)
+  ) into res;
+  return res;
+end;
+$$;
+grant execute on function public.creator_stats(uuid) to authenticated;
+
+create or replace function public.admin_stats()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  tz constant text := 'America/Mexico_City';
+  today date := (now() at time zone tz)::date;
+  m0 date := date_trunc('month', today)::date - interval '11 months';
+  res jsonb;
+begin
+  if not public.is_privileged() then
+    raise exception 'sin permiso';
+  end if;
+  select jsonb_build_object(
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('d', d::date, 'gross', coalesce(x.gross,0), 'commission', coalesce(x.comm,0)) order by d), '[]')
+              from generate_series(today - 29, today, interval '1 day') d
+              left join (select (created_at at time zone tz)::date dd, sum(amount_usd) gross, sum(commission_usd) comm
+                           from public.payments where status = 'paid' group by 1) x on x.dd = d::date),
+    'monthly', (select coalesce(jsonb_agg(jsonb_build_object('m', to_char(m, 'YYYY-MM'), 'gross', coalesce(x.gross,0), 'commission', coalesce(x.comm,0),
+                                                            'creators', (select count(*) from public.creators c where c.status = 'active' and c.profile_id is not null and date_trunc('month', c.created_at at time zone tz) <= m),
+                                                            'fans', (select count(distinct s.user_id) from public.subscriptions s where date_trunc('month', s.started_at at time zone tz) <= m)) order by m), '[]')
+              from generate_series(m0, today, interval '1 month') m
+              left join (select date_trunc('month', created_at at time zone tz) mm, sum(amount_usd) gross, sum(commission_usd) comm
+                           from public.payments where status = 'paid' group by 1) x on x.mm = m),
+    'totals', (select jsonb_build_object('gross', coalesce(sum(amount_usd),0), 'commission', coalesce(sum(commission_usd),0), 'n', count(*))
+                 from public.payments where status = 'paid'),
+    'active_subs', (select count(*) from public.subscriptions where status = 'active' and ends_at > now()),
+    'creators', (select count(*) from public.creators where status = 'active' and profile_id is not null),
+    'fans', (select count(distinct user_id) from public.subscriptions),
+    'pending', (select coalesce(jsonb_agg(jsonb_build_object('name', b.display_name, 'username', b.username, 'balance', b.balance_usd) order by b.balance_usd desc), '[]')
+                  from public.creator_balances(null) b where b.balance_usd > 0)
+  ) into res;
+  return res;
+end;
+$$;
+grant execute on function public.admin_stats() to authenticated;
+
+-- Que la API vea las funciones nuevas de inmediato
+notify pgrst, 'reload schema';

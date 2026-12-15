@@ -9,6 +9,7 @@ import ServiceRequests from "@/components/ServiceRequests";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
 import { authHeader, fetchMyAccess } from "@/lib/access";
 import CreatorEarnings from "@/components/CreatorEarnings";
+import CreatorStats from "@/components/CreatorStats";
 import { useSession } from "@/lib/useSession";
 import Icon from "@/components/Icon";
 
@@ -149,8 +150,9 @@ export default function Panel() {
             {showStudio ? (
               <>
                 <h3 className="panel-section-title">Mi espacio de creadora</h3>
-                <CreatorStudio userId={session.userId} />
+                <CreatorStats userId={session.userId} />
                 <CreatorEarnings userId={session.userId} />
+                <CreatorStudio userId={session.userId} />
                 <h3 className="panel-section-title">Servicios de Studio y Management</h3>
                 <p className="ce-intro">
                   Pide edición, producción o gestión de tu perfil. Verás aquí la respuesta y la

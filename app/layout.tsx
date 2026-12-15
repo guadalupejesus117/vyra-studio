@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "VYRA STUDIO — Your Vision. Our Production.",
   description:
     "VYRA STUDIO — agencia para creadoras de contenido: edición de video, manejo de redes, crecimiento y suscripciones con cobro en cualquier moneda.",
-  icons: { icon: "/vyra-mark.svg" },
+  icons: { icon: "/vyra-mark.svg", apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = {
