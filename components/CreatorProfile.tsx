@@ -31,6 +31,7 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
     c.links.instagram && { k: "instagram", label: "Instagram", href: `https://instagram.com/${handle(c.links.instagram)}` },
     c.links.tiktok && { k: "tiktok", label: "TikTok", href: `https://tiktok.com/@${handle(c.links.tiktok)}` },
     c.links.x && { k: "x", label: "X", href: `https://x.com/${handle(c.links.x)}` },
+    c.links.telegram && { k: "telegram", label: "Telegram", href: `https://t.me/${handle(c.links.telegram)}` },
   ].filter(Boolean) as { k: string; label: string; href: string }[];
 
   return (
@@ -85,7 +86,7 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
             )}
             {c.previewUrls.length > 0 && (
               <div className="cp-card">
-                <h2 className="cp-h">Muestras</h2>
+                <h2 className="cp-h">Fotos</h2>
                 <div className="cp-gallery">
                   {c.previewUrls.map((u, i) => (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -97,15 +98,17 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
           </section>
           <aside className="cp-side" id="planes">
             <div className="cp-card cp-plans">
-              <h2 className="cp-h">Suscríbete</h2>
-              <p className="cp-sub">Acceso a su comunidad privada. Pagas en tu moneda y cancelas cuando quieras.</p>
+              <h2 className="cp-h cp-h-tg">
+                <Icon name="telegram" size={16} /> Entra a mi Telegram privado
+              </h2>
+              <p className="cp-sub">Pagas en tu moneda y recibes al instante tu invitación personal. Cancelas cuando quieras.</p>
               {plans}
             </div>
           </aside>
         </div>
       </div>
 
-      {!preview && c.fromPrice != null && <StickyCta label={`Suscribirse desde $${c.fromPrice} USD`} />}
+      {!preview && c.fromPrice != null && <StickyCta label={`Entrar a mi Telegram desde $${c.fromPrice} USD`} />}
     </div>
   );
 }

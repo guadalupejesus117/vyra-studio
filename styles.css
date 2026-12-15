@@ -488,3 +488,27 @@ select.auth-input{appearance:auto}
 .stat-strip b{display:block;font:800 20px var(--display);color:#fff}.stat-strip small{font-size:11px;color:#a99bb7}
 @media(max-width:760px){.chart-grid{grid-template-columns:1fr}.stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-card{padding:16px 12px 12px}}
 .seg-pair{display:inline-flex;gap:8px;flex-wrap:wrap}
+/* Constructor de página (dic 2026): foto clicable, ordenar fotos, redes con icono, caja de Telegram */
+.style-step form{display:flex;flex-direction:column;gap:7px;min-width:0}
+.ce-avatar-pick{position:relative;cursor:pointer;outline:2px dashed rgba(255,255,255,.25);outline-offset:3px}
+.ce-avatar-pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ce-avatar-pick:hover{outline-color:var(--pink)}
+.preview-item .preview-tools{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:4px}
+.preview-item .preview-tools .mini-btn{position:static;padding:4px 7px;display:inline-flex;align-items:center}
+.preview-item .preview-tools .mini-btn.danger{margin-left:auto}
+.preview-item .preview-tools .mini-btn:disabled{opacity:.35}
+.preview-add{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:1;border-radius:10px;border:1.5px dashed rgba(255,255,255,.25);color:#cbbfdd;font-size:12px;font-weight:600;cursor:pointer;text-align:center}
+.preview-add:hover{border-color:var(--pink);color:#fff}
+.preview-add input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.social-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.social-inputs label{position:relative;display:block}
+.social-inputs svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#cbbfdd;pointer-events:none}
+.social-inputs .auth-input{width:100%;padding-left:36px}
+.tg-box{max-width:none;border-color:rgba(42,163,223,.45);background:linear-gradient(150deg,#14243a,#171020)}
+.tg-box .de-title svg{color:#5cc0f0}
+.tg-how{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:6px}
+.tg-how summary{cursor:pointer;font-size:13px;font-weight:600}
+.tg-how ol{margin:10px 0 6px;padding-left:18px;font-size:13px;line-height:1.6;color:#d6cce3}
+.cp-h-tg{display:flex;align-items:center;gap:8px}
+@media(max-width:600px){.social-inputs{grid-template-columns:1fr}}
+.tg-how .ce-label{display:block;margin-top:6px}.tg-how .auth-input{width:100%;display:block;margin-top:6px}

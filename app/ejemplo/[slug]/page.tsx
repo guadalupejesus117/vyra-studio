@@ -38,7 +38,7 @@ export default async function ExamplePage({ params }: { params: Promise<{ slug: 
           c={{ ...ex.profile, fromPrice: null }}
           plans={
             <div>
-              <p className="pay-note">Tú decides tus planes y tus precios. Tus fans pagan con tarjeta o cripto, en su moneda.</p>
+              <p className="pay-note">Tú decides tus precios. Quien paga (con tarjeta o cripto, en su moneda) recibe su invitación a tu Telegram privado al instante.</p>
               <div className="plans-grid">
                 {ex.plans.map((p) => (
                   <div className="plan-card" key={p.name}>

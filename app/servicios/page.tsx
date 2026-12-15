@@ -6,6 +6,8 @@ import { clip, img } from "@/lib/media";
 import Icon from "@/components/Icon";
 
 export const metadata = { title: "Servicios y precios — VYRA STUDIO" };
+
+const PEDIR = "/login?next=/panel%23servicios";
 export const dynamic = "force-dynamic";
 
 const AREAS: {
@@ -17,39 +19,39 @@ const AREAS: {
   media: { kind: "img"; src: string; alt: string } | { kind: "video"; src: string; alt: string };
 }[] = [
   {
+    key: "telegram",
+    num: "01 · Telegram",
+    title: (
+      <>
+        Bots y administración <em>de Telegram</em>
+      </>
+    ),
+    text: "Automatizamos tu canal o grupo privado para que entre quien paga y salga quien ya no paga. Si quieres, también lo administramos por ti.",
+    includes: ["Entrada automática al pagar", "Salida automática al vencer", "Invitaciones de un solo uso", "Mensajes de bienvenida", "Moderación y publicaciones", "Privacidad de tu cuenta"],
+    media: { kind: "img", src: img("socialFeed", 1000, 750), alt: "Persona revisando su teléfono" },
+  },
+  {
     key: "studio",
-    num: "01 · Estudio",
+    num: "02 · Edición",
     title: (
       <>
         Edición de video <em>y foto</em>
       </>
     ),
-    text: "Nos mandas tus clips como salen del celular y te los regresamos listos para publicar en cada red.",
-    includes: ["Cortes y ritmo", "Subtítulos animados", "Color y audio", "Formato 9:16, 1:1 y 16:9", "Difuminado de rostros", "Retoque de fotos"],
+    text: "Nos mandas tus videos como salen del celular y te los regresamos listos: con rostros tapados si lo pides, recortados y editados.",
+    includes: ["Difuminado de rostros", "Recortes y cortes", "Subtítulos", "Color y audio", "Formato 9:16, 1:1 y 16:9", "Retoque de fotos"],
     media: { kind: "video", src: clip("hablando"), alt: "Creadora grabando un video vertical" },
   },
   {
-    key: "management",
-    num: "02 · Gestión",
-    title: (
-      <>
-        Manejo de redes <em>y crecimiento</em>
-      </>
-    ),
-    text: "Planeamos tu contenido contigo, publicamos a tiempo y cada mes te mostramos qué funcionó en tus propias cuentas.",
-    includes: ["Diagnóstico de tu perfil", "Calendario semanal", "Publicación", "Respuesta a comentarios", "Reporte mensual"],
-    media: { kind: "img", src: img("socialEquipo", 1000, 750), alt: "Equipo planeando contenido en una laptop" },
-  },
-  {
     key: "platform",
-    num: "03 · Plataforma",
+    num: "03 · Tu página",
     title: (
       <>
-        Tu página <em>de suscripciones</em>
+        Tu página <em>de venta</em>
       </>
     ),
-    text: "Tu página con tu imagen y tus planes. Tus fans pagan en su moneda y reciben su acceso privado al instante.",
-    includes: ["Tú pones el precio", "Tarjeta o cripto", "Acceso automático", "Panel de ganancias"],
+    text: "Crear tu página para vender el acceso a tu Telegram es gratis y la armas tú. Si prefieres que la hagamos nosotros, también se puede.",
+    includes: ["Tus fotos de presentación", "Todas tus redes", "Tú pones el precio", "Tarjeta o cripto", "Panel de ganancias"],
     media: { kind: "img", src: img("heroTelefono", 1000, 750), alt: "Creadora grabándose con su teléfono" },
   },
 ];
@@ -64,28 +66,28 @@ export default async function Servicios() {
           <div>
             <p className="v-eyebrow">Servicios y precios</p>
             <h1 className="v-h1">
-              Todo lo que necesitas para <em>crecer</em>, en un solo equipo.
+              Bots de Telegram y edición, <em>para quien los necesite</em>.
             </h1>
             <p className="v-lead">
-              Contrata solo lo que necesitas, mes a mes. Crea tu cuenta gratis y pide cualquier servicio desde
-              tu panel.
+              No tienes que vender en VYRA para contratarnos. Crea tu cuenta gratis, elige el servicio y te
+              respondemos con fecha y precio desde tu panel.
             </p>
             <div className="v-actions">
-              <Link className="v-btn v-btn-accent" href="/creadoras">
-                Crear mi cuenta <Icon name="arrow" />
+              <Link className="v-btn v-btn-accent" href={PEDIR}>
+                Pedir un servicio <Icon name="arrow" />
               </Link>
-              <Link className="v-btn v-btn-ghost" href="/panel">
-                Ya tengo cuenta
+              <Link className="v-btn v-btn-ghost" href="/creadoras">
+                Quiero vender mi Telegram
               </Link>
             </div>
             <nav className="sv-nav" aria-label="Áreas">
+              <a href="#telegram">Telegram</a>
               <a href="#studio">Edición</a>
-              <a href="#management">Redes</a>
               <a href="#platform">Tu página</a>
             </nav>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="sv-hero-img" src={img("estudio", 1100, 880)} alt="Sesión de fotos en estudio" />
+          <img className="sv-hero-img" src={img("editMonitor", 1100, 880)} alt="Edición de video en una computadora" />
         </section>
 
         {AREAS.map((a) => {
@@ -123,6 +125,9 @@ export default async function Servicios() {
                     </div>
                   ))}
                 </div>
+                <Link className="v-under" href={PEDIR} style={{ marginTop: 22 }}>
+                  Pedir este servicio <Icon name="arrow" />
+                </Link>
               </div>
             </section>
           );
@@ -135,8 +140,8 @@ export default async function Servicios() {
                 ¿No sabes por dónde <em>empezar</em>?
               </h2>
               <p>Crea tu cuenta gratis y cuéntanos qué necesitas desde tu panel. Te respondemos con una propuesta.</p>
-              <Link className="v-btn v-btn-light" href="/creadoras">
-                Empezar con VYRA <Icon name="arrow" />
+              <Link className="v-btn v-btn-light" href={PEDIR}>
+                Contarles qué necesito <Icon name="arrow" />
               </Link>
             </div>
           </div>

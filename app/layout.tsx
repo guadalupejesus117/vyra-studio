@@ -7,7 +7,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "VYRA STUDIO — Your Vision. Our Production.",
   description:
-    "VYRA STUDIO — agencia para creadoras de contenido: edición de video, manejo de redes, crecimiento y suscripciones con cobro en cualquier moneda.",
+    "VYRA STUDIO — vende el acceso a tu Telegram privado con bots que meten a quien paga y sacan a quien no renueva. Además: administración de Telegram y edición de video.",
   icons: { icon: "/vyra-mark.svg", apple: "/apple-icon.png" },
 };
 
@@ -37,13 +37,13 @@ export default function RootLayout({
       <body>
         {children}
         <footer className="legal-bar">
-          <span>© 2026 VYRA STUDIO · Agencia para creadoras</span>
+          <span>© 2026 VYRA STUDIO · Venta de acceso a Telegram y servicios para creadores</span>
           <Link href="/legal/terminos">Términos</Link>
           <Link href="/legal/privacidad">Privacidad</Link>
           <Link href="/legal/reembolsos">Reembolsos</Link>
           <Link href="/legal/contenido">Normas de la comunidad</Link>
           <Link href="/legal/creadoras">Acuerdo de creadoras</Link>
-          <Link href="/creadoras">Vende con VYRA</Link>
+          <Link href="/creadoras">Vende tu Telegram</Link><Link href="/servicios">Servicios</Link>
         </footer>
       </body>
     </html>

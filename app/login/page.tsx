@@ -129,7 +129,7 @@ export default function Login() {
           {mode === "up" && (
             <label className="age-check" style={{ margin: 0 }}>
               <input type="checkbox" checked={creator} onChange={(e) => setCreator(e.target.checked)} />
-              Soy creadora y quiero vender mi contenido
+              Quiero vender el acceso a mi Telegram
             </label>
           )}
           <button className="button button-primary" disabled={loading} type="submit">

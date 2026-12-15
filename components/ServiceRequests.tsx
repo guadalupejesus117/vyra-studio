@@ -27,6 +27,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [serviceId, setServiceId] = useState("");
   const [details, setDetails] = useState("");
+  const [contact, setContact] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -58,7 +59,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!supabase || !creatorId) return;
+    if (!supabase) return;
     if (!serviceId) {
       setMsg({ ok: false, text: "Elige un servicio." });
       return;
@@ -70,6 +71,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
       requested_by: userId,
       service_id: serviceId,
       details: details.trim() || null,
+      contact: contact.trim() || null,
     });
     setBusy(false);
     if (error) {
@@ -78,18 +80,13 @@ export default function ServiceRequests({ userId }: { userId: string }) {
     }
     setServiceId("");
     setDetails("");
+    setContact("");
     setMsg({ ok: true, text: "¡Solicitud enviada! El equipo de VYRA te responderá aquí." });
     load();
   }
 
   if (loading) return <p className="hero-lead">Cargando…</p>;
-  if (!creatorId)
-    return (
-      <div className="panel-empty">
-        Primero publica tu perfil de creador (arriba) para poder solicitar servicios de
-        Studio y Management.
-      </div>
-    );
+  const areas = (["telegram", "studio", "platform"] as const).filter((a) => services.some((s) => s.area === a));
 
   return (
     <>
@@ -101,19 +98,32 @@ export default function ServiceRequests({ userId }: { userId: string }) {
           onChange={(e) => setServiceId(e.target.value)}
         >
           <option value="">Elige un servicio…</option>
-          {services.map((s) => (
-            <option key={s.id} value={s.id}>
-              {AREA_LABEL[s.area]} · {s.name} · {priceLabel(s.price_usd)}
-            </option>
+          {areas.map((a) => (
+            <optgroup key={a} label={AREA_LABEL[a]}>
+              {services
+                .filter((s) => s.area === a)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {priceLabel(s.price_usd)}
+                  </option>
+                ))}
+            </optgroup>
           ))}
         </select>
         <label className="ce-label">¿Qué necesitas?</label>
         <textarea
           className="auth-input ce-textarea"
           rows={3}
-          placeholder="Cuéntanos fechas, cantidad de piezas, ideas…"
+          placeholder="Ej.: tengo un canal de Telegram con 300 miembros y quiero que el bot saque a quien no pague. / Tengo 5 videos y necesito tapar mi cara."
           value={details}
           onChange={(e) => setDetails(e.target.value)}
+        />
+        <label className="ce-label">¿Cómo te contactamos? (opcional)</label>
+        <input
+          className="auth-input"
+          placeholder="Tu usuario de Telegram o tu WhatsApp"
+          value={contact}
+          onChange={(e) => setContact(e.target.value)}
         />
         <div className="ce-actions">
           <button className="button button-primary" disabled={busy} type="submit">
