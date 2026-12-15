@@ -35,5 +35,5 @@ export default function LoopVideo({
     io.observe(v);
     return () => io.disconnect();
   }, [src]);
-  return <video ref={ref} className={className} style={style} muted loop playsInline preload="none" aria-label={label} />;
+  return <video ref={ref} className={className} style={style} data-src={src} muted loop playsInline preload="none" aria-label={label} />;
 }
