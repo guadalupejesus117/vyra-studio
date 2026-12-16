@@ -44,6 +44,7 @@ export default function Panel() {
   const [reload, setReload] = useState(0);
   const [isCreator, setIsCreator] = useState<boolean | null>(null);
   const [showStudio, setShowStudio] = useState(false);
+  const [creatorStatus, setCreatorStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session.ready || !session.userId || !supabase) return;
@@ -123,6 +124,8 @@ export default function Panel() {
           </div>
         )}
 
+        {!session.ready && isSupabaseReady && <p className="hero-lead">Cargando tu panel…</p>}
+
         {session.ready && isSupabaseReady && !session.userId && (
           <p className="hero-lead">
             No has iniciado sesión.{" "}
@@ -150,9 +153,14 @@ export default function Panel() {
             {showStudio ? (
               <>
                 <h3 className="panel-section-title">Mi página de venta</h3>
-                <CreatorStats userId={session.userId} />
-                <CreatorEarnings userId={session.userId} />
-                <CreatorStudio userId={session.userId} />
+                {/* Números y ganancias solo cuando la página ya está publicada; antes estorban. */}
+                {creatorStatus === "active" && (
+                  <>
+                    <CreatorStats userId={session.userId} />
+                    <CreatorEarnings userId={session.userId} />
+                  </>
+                )}
+                <CreatorStudio userId={session.userId} onStatus={setCreatorStatus} />
 
               </>
             ) : (
