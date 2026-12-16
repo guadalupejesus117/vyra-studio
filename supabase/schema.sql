@@ -998,3 +998,16 @@ grant execute on function public.admin_stats() to authenticated;
 
 -- Que la API vea las funciones nuevas de inmediato
 notify pgrst, 'reload schema';
+
+-- ============================================================
+-- Acceso del servidor (service_role). Los proyectos nuevos de Supabase ya no
+-- dan permisos automáticos a las tablas; sin esto el servidor de Vyra no puede
+-- leer perfiles ni registrar pagos (el panel admin respondía "Solo un
+-- administrador..." aunque la cuenta sí era admin).
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
