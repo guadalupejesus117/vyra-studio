@@ -1,4 +1,4 @@
-import { providerById } from "@/lib/server/payments";
+import { webhookProvider } from "@/lib/server/payments";
 import { handleEvent } from "@/lib/server/billing";
 
 // Aviso del procesador (webhook). Verifica el origen y procesa cada evento.
@@ -9,7 +9,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ provider: strin
 
 export async function POST(req: Request, ctx: { params: Promise<{ provider: string }> }) {
   const { provider: id } = await ctx.params;
-  const provider = providerById(id);
+  const provider = webhookProvider(id);
   if (!provider) return Response.json({ error: "Procesador desconocido" }, { status: 404 });
 
   const raw = req.method === "GET" ? new URL(req.url).search.slice(1) : await req.text();
@@ -29,6 +29,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ provider: stri
   } catch (e) {
     console.error(`Webhook ${id} falló:`, e);
     // 500 => el procesador reintenta más tarde
-    return Response.json({ error: e instanceof Error ? e.message : "Error" }, { status: 500 });
+    return Response.json({ error: "Error temporal" }, { status: 500 });
   }
 }

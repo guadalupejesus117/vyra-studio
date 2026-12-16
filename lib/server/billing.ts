@@ -151,6 +151,11 @@ export async function handleEvent(provider: string, ev: BillingEvent): Promise<s
       } | null;
       if (!session) throw new Error(`Checkout desconocido: ${ev.checkoutId}`);
       if (session.provider !== provider) throw new Error("El checkout es de otro procesador");
+      // Un aviso con un monto menor al precio no activa nada (centavos de tolerancia).
+      // Stripe queda fuera: con precios locales su total puede venir convertido.
+      if (provider !== "stripe" && ev.amountUsd && ev.amountUsd + 0.01 < Number(session.amount_usd)) {
+        throw new Error(`Monto pagado (${ev.amountUsd}) menor al precio (${session.amount_usd})`);
+      }
 
       // Si ya tenía una suscripción activa con este creador, se suma el tiempo
       const { data: prev } = await db

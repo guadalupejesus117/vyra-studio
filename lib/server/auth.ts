@@ -26,9 +26,10 @@ export async function requireAdmin(req: Request) {
 }
 
 export function errorResponse(err: unknown) {
-  const status = err instanceof HttpError ? err.status : 500;
-  const message =
-    err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Error inesperado.";
-  if (status === 500) console.error(err);
-  return Response.json({ error: message }, { status });
+  // Solo los errores pensados para el usuario (HttpError) muestran su texto.
+  // Los internos (base de datos, procesador) se guardan en el registro del
+  // servidor y el público solo ve un mensaje genérico.
+  if (err instanceof HttpError) return Response.json({ error: err.message }, { status: err.status });
+  console.error(err);
+  return Response.json({ error: "Error inesperado. Intenta de nuevo en un momento." }, { status: 500 });
 }
