@@ -12,6 +12,16 @@ export async function POST(req: Request) {
     if (!body.planId) throw new HttpError(400, "Falta el plan.");
 
     const db = adminClient();
+
+    // Freno contra abuso: máximo 8 intentos de pago por usuario cada 10 minutos.
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count: recent } = await db
+      .from("checkout_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", since);
+    if ((recent ?? 0) >= 8) throw new HttpError(429, "Demasiados intentos de pago seguidos. Espera unos minutos.");
+
     const { data: plan } = await db
       .from("plans")
       .select("id, name, price_usd, interval_days, is_active, creator_id, creators(id, status, profile_id, display_name, commission, content_type)")

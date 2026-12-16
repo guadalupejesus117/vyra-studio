@@ -28,9 +28,17 @@ function norm(v: string | undefined): string | null {
   return !s || OFF.has(s) ? null : s;
 }
 
+// En producción (Vercel) sin CARD_PROVIDER la tarjeta queda APAGADA: así un
+// olvido nunca abre la tarjeta de prueba 4242… (acceso gratis) en el sitio real.
+// La prueba solo se enciende si se escribe CARD_PROVIDER=sandbox a propósito.
+function isProduction() {
+  return process.env.VERCEL_ENV === "production" || (!process.env.VERCEL_ENV && process.env.NODE_ENV === "production");
+}
+
 function cardId(): string | null {
   const raw = process.env.CARD_PROVIDER?.trim() || process.env.PAYMENT_PROVIDER?.trim();
-  return raw ? norm(raw) : "sandbox";
+  if (raw) return norm(raw);
+  return isProduction() ? null : "sandbox";
 }
 
 function get(id: string | null): PaymentProvider | null {
@@ -77,4 +85,10 @@ export function activeProvider(): PaymentProvider {
 
 export function providerById(id: string): PaymentProvider | null {
   return PROVIDERS[id] ?? null;
+}
+
+/** Procesador para avisos (webhooks): la pasarela de prueba solo si está encendida. */
+export function webhookProvider(id: string): PaymentProvider | null {
+  if (id === "sandbox" && !sandboxEnabled()) return null;
+  return providerById(id);
 }
