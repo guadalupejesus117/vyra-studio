@@ -512,3 +512,16 @@ select.auth-input{appearance:auto}
 .cp-h-tg{display:flex;align-items:center;gap:8px}
 @media(max-width:600px){.social-inputs{grid-template-columns:1fr}}
 .tg-how .ce-label{display:block;margin-top:6px}.tg-how .auth-input{width:100%;display:block;margin-top:6px}
+/* Asistente de alta de creadora: pasos 1-4 con progreso */
+.wiz-head{margin:6px 0 22px}
+.wiz-count{font:700 12px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:#d7a8ff;margin-bottom:10px}
+.wiz-steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+.wiz-steps button{display:flex;align-items:center;gap:8px;background:#1d1430;border:1px solid var(--line);color:#a99bbb;border-radius:999px;padding:7px 14px 7px 7px;font:600 12px var(--font);cursor:pointer}
+.wiz-steps button:disabled{opacity:.45;cursor:not-allowed}
+.wiz-num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffffff14;color:#fff;font-size:11px}
+.wiz-steps li.done button{color:#d8cbe6}
+.wiz-steps li.done .wiz-num{background:#2f7d5a}
+.wiz-steps li.on button{background:linear-gradient(110deg,#a879ff,#ee70c2);color:#fff;border-color:transparent}
+.wiz-steps li.on .wiz-num{background:#ffffff33}
+.wiz-foot{margin-top:18px}
+@media (max-width:640px){.wiz-steps button{padding:6px 10px 6px 6px;font-size:11px}}

@@ -55,6 +55,15 @@ type Private = {
 };
 
 type Step = "perfil" | "estilo" | "planes" | "identidad" | "cobro";
+type WizardStep = Exclude<Step, "estilo">;
+
+// Los 4 pasos obligatorios, en orden. El diseño es opcional y va aparte.
+const WIZARD: { key: WizardStep; label: string }[] = [
+  { key: "perfil", label: "Tu página" },
+  { key: "planes", label: "Telegram y precio" },
+  { key: "identidad", label: "Verificación" },
+  { key: "cobro", label: "Cómo te pagamos" },
+];
 
 const INTERVALS: { days: number; label: string }[] = [
   { days: 30, label: "Mensual (30 días)" },
@@ -82,13 +91,14 @@ function Msg({ m }: { m: { ok: boolean; text: string } | null }) {
   return <div className={m.ok ? "auth-msg ce-ok" : "auth-msg"}>{m.text}</div>;
 }
 
-export default function CreatorStudio({ userId }: { userId: string }) {
+export default function CreatorStudio({ userId, onStatus }: { userId: string; onStatus?: (status: string | null) => void }) {
   const [loading, setLoading] = useState(true);
   const [creator, setCreator] = useState<Creator | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [priv, setPriv] = useState<Private | null>(null);
-  const [step, setStep] = useState<Step>("perfil");
+  const [step, setStep] = useState<Step | null>(null);
   const [hasChannel, setHasChannel] = useState(false);
+  const topRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -100,13 +110,13 @@ export default function CreatorStudio({ userId }: { userId: string }) {
     const cr = (c as Creator) ?? null;
     setCreator(cr);
     if (cr) {
-      const [{ data: p }, { data: pi }] = await Promise.all([
+      const [{ data: p }, { data: pi }, { data: pr }] = await Promise.all([
         supabase.from("plans").select("id, name, description, price_usd, interval_days, is_active, sort").eq("creator_id", cr.id).order("sort"),
         supabase.from("creator_private_info").select("*").eq("creator_id", cr.id).maybeSingle(),
+        supabase.rpc("creator_private", { p_creator: cr.id }),
       ]);
       setPlans((p as Plan[]) ?? []);
       setPriv((pi as Private) ?? null);
-      const { data: pr } = await supabase.rpc("creator_private", { p_creator: cr.id });
       setHasChannel(!!((pr as { telegram_channel: string | null }[]) ?? [])[0]?.telegram_channel);
     }
     setLoading(false);
@@ -117,65 +127,110 @@ export default function CreatorStudio({ userId }: { userId: string }) {
     if (new URLSearchParams(window.location.search).has("connect")) setStep("cobro");
   }, [load]);
 
-  if (loading) return <p className="hero-lead">Cargando…</p>;
+  useEffect(() => {
+    if (!loading) onStatus?.(creator?.status ?? null);
+  }, [loading, creator?.status, onStatus]);
 
-  const done = {
+  if (loading) return <p className="hero-lead">Cargando tu página…</p>;
+
+  const done: Record<WizardStep, boolean> = {
     perfil: !!creator,
     planes: plans.some((p) => p.is_active) && hasChannel,
     identidad: !!priv && (priv.kyc_status === "submitted" || priv.kyc_status === "approved") && !!priv.agreement_accepted_at,
     cobro: !!priv?.stripe_ready || (!!priv?.payout_method && priv.payout_method !== "stripe" && !!priv?.payout_details),
   };
-  const allDone = Object.values(done).every(Boolean);
-  const doneAll: Record<Step, boolean> = { ...done, estilo: !!creator?.theme && Object.keys(creator.theme).length > 0 };
-  const steps: { key: Step; label: string }[] = [
-    { key: "perfil", label: "1. Tu página" },
-    { key: "estilo", label: "Diseño (opcional)" },
-    { key: "planes", label: "2. Telegram y precios" },
-    { key: "identidad", label: "3. Verificación" },
-    { key: "cobro", label: "4. Cómo te pagamos" },
-  ];
+  const allDone = WIZARD.every((s) => done[s.key]);
+  const firstPending = WIZARD.find((s) => !done[s.key])?.key ?? null;
+  // Mientras falten pasos: asistente paso a paso. Ya completo: secciones para editar.
+  const guided = !allDone && creator?.status !== "active";
+  const current: Step = step ?? (guided ? firstPending ?? "perfil" : "perfil");
+  const idx = WIZARD.findIndex((s) => s.key === current);
 
-  const next = (s: Step) => {
-    const i = steps.findIndex((x) => x.key === s);
-    if (i < steps.length - 1) setStep(steps[i + 1].key);
+  // Al guardar un paso: recargar y pasar al siguiente pendiente (o quedarse en edición).
+  const after = async () => {
+    await load();
+    if (guided) {
+      // null = el primer paso que siga pendiente (con los datos ya recargados).
+      setStep(null);
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
 
+  const editTabs: { key: Step; label: string }[] = [
+    { key: "perfil", label: "Mi página" },
+    { key: "estilo", label: "Diseño" },
+    { key: "planes", label: "Telegram y precios" },
+    { key: "identidad", label: "Verificación" },
+    { key: "cobro", label: "Cobro" },
+  ];
+
   return (
-    <div className="studio">
-      <StatusCard creator={creator} priv={priv} allDone={allDone} done={done} />
+    <div className="studio" ref={topRef}>
+      <StatusCard creator={creator} priv={priv} allDone={allDone} />
 
-      <div className="admin-tabs">
-        {steps.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            className={`admin-tab${step === s.key ? " on" : ""}`}
-            disabled={s.key !== "perfil" && !creator}
-            onClick={() => setStep(s.key)}
-          >
-            {doneAll[s.key] && <Icon name="check" size={13} />}
-            {s.label}
+      {guided ? (
+        <div className="wiz-head">
+          <div className="wiz-count">
+            {current === "estilo" ? "Diseño (opcional)" : `Paso ${idx + 1} de ${WIZARD.length}`}
+          </div>
+          <ol className="wiz-steps">
+            {WIZARD.map((s, i) => {
+              const reachable = !!creator || s.key === "perfil";
+              return (
+                <li key={s.key} className={`${current === s.key ? "on" : ""}${done[s.key] ? " done" : ""}`}>
+                  <button type="button" disabled={!reachable} onClick={() => setStep(s.key)}>
+                    <span className="wiz-num">{done[s.key] ? <Icon name="check" size={12} /> : i + 1}</span>
+                    {s.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="progress">
+            <i style={{ width: `${(WIZARD.filter((s) => done[s.key]).length / WIZARD.length) * 100}%` }} />
+          </div>
+        </div>
+      ) : (
+        <div className="admin-tabs">
+          {editTabs.map((s) => (
+            <button key={s.key} type="button" className={`admin-tab${current === s.key ? " on" : ""}`} onClick={() => setStep(s.key)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {current === "perfil" && (
+        <ProfileStep userId={userId} creator={creator} plans={plans} guided={guided} onSaved={after} />
+      )}
+      {current === "estilo" && creator && (
+        <StyleStep userId={userId} creator={creator} plans={plans} onSaved={load} onBack={guided ? () => setStep(firstPending) : undefined} />
+      )}
+      {current === "planes" && creator && (
+        <TelegramPriceStep creator={creator} plans={plans} hasChannel={hasChannel} guided={guided} reload={load} onSaved={after} />
+      )}
+      {current === "identidad" && creator && (
+        <IdentityStep userId={userId} creatorId={creator.id} priv={priv} commission={creator.commission} guided={guided} onSaved={after} />
+      )}
+      {current === "cobro" && creator && (
+        <PayoutStep creatorId={creator.id} adult={creator.content_type === "adult"} priv={priv} onSaved={after} />
+      )}
+
+      {guided && creator && current !== "estilo" && (
+        <p className="ce-hint wiz-foot">
+          {idx > 0 && (
+            <>
+              <button type="button" className="link-btn" onClick={() => setStep(WIZARD[idx - 1].key)}>
+                Volver al paso anterior
+              </button>
+              {" · "}
+            </>
+          )}
+          ¿Quieres cambiar colores, portada o fondo?{" "}
+          <button type="button" className="link-btn" onClick={() => setStep("estilo")}>
+            Personalizar diseño
           </button>
-        ))}
-      </div>
-
-      {step === "perfil" && (
-        <ProfileStep userId={userId} creator={creator} plans={plans} onSaved={async () => { await load(); next("perfil"); }} />
-      )}
-      {step === "estilo" && creator && (
-        <StyleStep userId={userId} creator={creator} plans={plans} onSaved={async () => { await load(); next("estilo"); }} />
-      )}
-      {step === "planes" && creator && (
-        <>
-          <TelegramBox creator={creator} onSaved={load} />
-          <PlansStep creatorId={creator.id} plans={plans} commission={creator.commission} reload={load} onNext={() => next("planes")} canNext={hasChannel} />
-        </>
-      )}
-      {step === "identidad" && creator && (
-        <IdentityStep userId={userId} creatorId={creator.id} priv={priv} commission={creator.commission} onSaved={async () => { await load(); next("identidad"); }} />
-      )}
-      {step === "cobro" && creator && (
-        <PayoutStep creatorId={creator.id} adult={creator.content_type === "adult"} priv={priv} onSaved={async () => { await load(); next("cobro"); }} />
+        </p>
       )}
     </div>
   );
@@ -183,19 +238,8 @@ export default function CreatorStudio({ userId }: { userId: string }) {
 
 // ---------- Estado / progreso ----------
 
-function StatusCard({
-  creator,
-  priv,
-  allDone,
-  done,
-}: {
-  creator: Creator | null;
-  priv: Private | null;
-  allDone: boolean;
-  done: Record<string, boolean>;
-}) {
+function StatusCard({ creator, priv, allDone }: { creator: Creator | null; priv: Private | null; allDone: boolean }) {
   const [copied, setCopied] = useState(false);
-  const count = Object.values(done).filter(Boolean).length;
 
   if (creator?.status === "active") {
     const url = typeof window !== "undefined" ? `${window.location.origin}/creador/${creator.username}` : "";
@@ -240,13 +284,15 @@ function StatusCard({
       </div>
     );
   }
-  return (
-    <div className="panel-empty">
-      <b>Completa los 4 pasos para empezar a vender</b> ({count}/4). Tu información de identidad y de
-      cobro es privada: solo la ve el equipo de VYRA.
-      <div className="progress"><i style={{ width: `${count * 25}%` }} /></div>
-    </div>
-  );
+  if (!creator) {
+    return (
+      <div className="panel-empty">
+        <b>Arma tu página en 4 pasos cortos</b> (unos 5 minutos). Al terminar, VYRA la revisa y te da tu
+        enlace para ponerlo en tu bio. Tus datos de identidad y de cobro son privados.
+      </div>
+    );
+  }
+  return null;
 }
 
 // ---------- 1. Perfil ----------
@@ -304,9 +350,11 @@ function LivePreview({ creator, draft, plans, theme }: { creator: Creator | null
   );
 }
 
-function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; creator: Creator | null; plans: Plan[]; onSaved: () => void }) {
+function ProfileStep({ userId, creator, plans, guided, onSaved }: { userId: string; creator: Creator | null; plans: Plan[]; guided: boolean; onSaved: () => void }) {
   const [displayName, setDisplayName] = useState(creator?.display_name ?? "");
   const [username, setUsername] = useState(creator?.username ?? "");
+  // Mientras no escriba su usuario a mano, se arma solo con su nombre.
+  const [userTouched, setUserTouched] = useState(!!creator);
   const [category, setCategory] = useState(creator?.category ?? "");
   const [contentType, setContentType] = useState<"general" | "adult">(creator?.content_type ?? "general");
   const [bio, setBio] = useState(creator?.bio ?? "");
@@ -320,6 +368,17 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const prevRef = useRef<HTMLInputElement>(null);
+
+  // Primera vez: usamos el nombre que puso al registrarse para no pedirlo dos veces.
+  useEffect(() => {
+    if (creator || !supabase) return;
+    supabase.auth.getUser().then(({ data }) => {
+      const n = String(data.user?.user_metadata?.display_name ?? "").trim();
+      if (!n) return;
+      setDisplayName((d) => d || n);
+      setUsername((u) => u || slugify(n));
+    });
+  }, [creator]);
 
   const avatarShown = useMemo(() => (avatarFile ? URL.createObjectURL(avatarFile) : avatarUrl), [avatarFile, avatarUrl]);
 
@@ -383,9 +442,15 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
         preview_urls: previews,
         links: currentLinks(),
       };
-      const { error } = creator
+      let { error } = creator
         ? await supabase.from("creators").update(payload).eq("id", creator.id)
         : await supabase.from("creators").insert(payload);
+      // Usuario ya tomado y no lo eligió a mano: probamos con un número al final.
+      for (let i = 0; !creator && !userTouched && error && /duplicate|unique|23505/i.test(error.message + (error.code ?? "")) && i < 4; i++) {
+        const alt = `${uname.slice(0, 20)}${Math.floor(100 + Math.random() * 900)}`;
+        ({ error } = await supabase.from("creators").insert({ ...payload, username: alt }));
+        if (!error) setUsername(alt);
+      }
       if (error) throw error;
       setAvatarUrl(av);
       setAvatarFile(null);
@@ -405,7 +470,7 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
         <form onSubmit={save}>
           <p className="ce-intro">
             <b>Aquí armas tu página de venta.</b> No subes tu contenido: solo unas fotos para presentarte,
-            tus redes y una descripción de lo que hay en tu Telegram. A la derecha ves cómo queda.
+            tus redes y una descripción de lo que hay en tu Telegram. En la vista previa ves cómo queda.
           </p>
 
           <div className="de-sec">
@@ -419,13 +484,19 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
               <div className="ce-hint">Toca el círculo para poner tu foto de perfil (cuadrada, JPG o PNG).</div>
             </div>
             <label className="ce-label">Nombre público</label>
-            <input className="auth-input" placeholder="Tu nombre o marca" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <input className="auth-input" placeholder="Tu nombre o marca" value={displayName} onChange={(e) => {
+              setDisplayName(e.target.value);
+              if (!userTouched) setUsername(slugify(e.target.value));
+            }} />
             <label className="ce-label">Usuario (tu enlace)</label>
-            <input className="auth-input" placeholder="ej. lunavega" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <input className="auth-input" placeholder="ej. lunavega" value={username} onChange={(e) => {
+              setUserTouched(true);
+              setUsername(slugify(e.target.value));
+            }} />
             <div className="ce-hint">
               Tu página será <b>/creador/{slugify(username || displayName) || "usuario"}</b>
             </div>
-            <label className="ce-label">Categoría</label>
+            <label className="ce-label">Categoría (opcional)</label>
             <input className="auth-input" placeholder="ej. Lifestyle, Fitness, Cosplay…" value={category} onChange={(e) => setCategory(e.target.value)} />
             <label className="ce-label">Tipo de página</label>
             <div className="pay-methods" role="radiogroup" aria-label="Tipo de página">
@@ -449,7 +520,7 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
           </div>
 
           <div className="de-sec">
-            <h3 className="de-title"><Icon name="image" /> Fotos de presentación</h3>
+            <h3 className="de-title"><Icon name="image" /> Fotos de presentación (opcional)</h3>
             <p className="de-help">Hasta 6 fotos públicas para que te conozcan, sin desnudos. La primera es la que más se ve.</p>
             <div className="preview-grid">
               {previews.map((u, i) => (
@@ -480,8 +551,8 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
           </div>
 
           <div className="de-sec">
-            <h3 className="de-title"><Icon name="globe" /> Tus redes</h3>
-            <p className="de-help">Aparecen como botones en tu página. Todas son opcionales.</p>
+            <details className="tg-how" open={Object.keys(creator?.links ?? {}).length > 0}>
+            <summary><Icon name="globe" size={15} /> Tus redes (opcional): aparecen como botones en tu página</summary>
             <div className="social-inputs">
               <label><Icon name="instagram" size={16} /><input className="auth-input" placeholder="Instagram @usuario" value={instagram} onChange={(e) => setInstagram(e.target.value)} /></label>
               <label><Icon name="tiktok" size={16} /><input className="auth-input" placeholder="TikTok @usuario" value={tiktok} onChange={(e) => setTiktok(e.target.value)} /></label>
@@ -489,11 +560,12 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
               <label><Icon name="telegram" size={16} /><input className="auth-input" placeholder="Telegram público @usuario (no el privado)" value={tgPublic} onChange={(e) => setTgPublic(e.target.value)} /></label>
             </div>
             <div className="ce-hint">Tu canal privado (el que vendes) se pone en el paso 2 y nunca se muestra en tu página.</div>
+            </details>
           </div>
 
           <div className="ce-actions">
             <button className="button button-primary" disabled={busy} type="submit">
-              {busy ? "Guardando…" : creator ? "Guardar y seguir" : "Crear mi página y seguir"} <Icon name="arrow" />
+              {busy ? "Guardando…" : !creator ? "Crear mi página y seguir" : guided ? "Guardar y seguir" : "Guardar cambios"} <Icon name="arrow" />
             </button>
           </div>
           <Msg m={msg} />
@@ -518,13 +590,32 @@ function ProfileStep({ userId, creator, plans, onSaved }: { userId: string; crea
   );
 }
 
-// ---------- 2. Telegram ----------
+// ---------- 2. Telegram y precio ----------
+// Un solo formulario: enlace del canal + precio mensual -> "Guardar y seguir".
+// Más planes (trimestral, anual…) quedan como opción aparte.
 
-function TelegramBox({ creator, onSaved }: { creator: Creator; onSaved: () => void }) {
+function TelegramPriceStep({
+  creator,
+  plans,
+  hasChannel,
+  guided,
+  reload,
+  onSaved,
+}: {
+  creator: Creator;
+  plans: Plan[];
+  hasChannel: boolean;
+  guided: boolean;
+  reload: () => Promise<void>;
+  onSaved: () => void;
+}) {
+  const main = plans.find((p) => p.is_active) ?? plans[0] ?? null;
   const [telegram, setTelegram] = useState("");
   const [chatId, setChatId] = useState("");
+  const [price, setPrice] = useState(String(main?.price_usd ?? 9));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const commission = Number(creator.commission);
 
   useEffect(() => {
     if (!supabase) return;
@@ -535,54 +626,108 @@ function TelegramBox({ creator, onSaved }: { creator: Creator; onSaved: () => vo
     });
   }, [creator.id]);
 
-  async function save() {
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
     if (!supabase) return;
     setMsg(null);
-    if (!telegram.trim()) return setMsg({ ok: false, text: "Pega el enlace de tu canal o grupo privado." });
+    const link = telegram.trim();
+    const v = Number(price);
+    if (!link) return setMsg({ ok: false, text: "Pega el enlace de tu canal o grupo privado de Telegram." });
+    if (!/^(https?:\/\/)?(t\.me|telegram\.me)\/\S+$|^@[A-Za-z0-9_]{4,}$/i.test(link))
+      return setMsg({ ok: false, text: "El enlace debe ser de Telegram, por ejemplo https://t.me/+AbCdEf o @tucanal." });
     if (chatId.trim() && !/^-?\d{5,}$/.test(chatId.trim())) return setMsg({ ok: false, text: "El ID del canal son solo números (empieza con -100)." });
+    if (!Number.isFinite(v) || v < 3 || v > 500) return setMsg({ ok: false, text: "El precio debe estar entre $3 y $500 USD." });
     setBusy(true);
-    const { error } = await supabase
-      .from("creators")
-      .update({ telegram_channel: telegram.trim(), telegram_chat_id: chatId.trim() || null })
-      .eq("id", creator.id);
-    setBusy(false);
-    if (error) return setMsg({ ok: false, text: errText(error, "No se pudo guardar.") });
-    setMsg({ ok: true, text: "Telegram guardado. Ahora pon tus precios." });
-    onSaved();
+    try {
+      const { error } = await supabase
+        .from("creators")
+        .update({ telegram_channel: link, telegram_chat_id: chatId.trim() || null })
+        .eq("id", creator.id);
+      if (error) throw error;
+      const { error: pe } = main
+        ? await supabase.from("plans").update({ price_usd: v, is_active: true }).eq("id", main.id)
+        : await supabase.from("plans").insert({
+            creator_id: creator.id,
+            name: "Acceso mensual",
+            description: null,
+            price_usd: v,
+            interval_days: 30,
+            is_active: true,
+            sort: 0,
+          });
+      if (pe) throw pe;
+      setMsg({ ok: true, text: "Guardado." });
+      onSaved();
+    } catch (err) {
+      setMsg({ ok: false, text: errText(err, "No se pudo guardar.") });
+    } finally {
+      setBusy(false);
+    }
   }
 
+  const v = Number(price);
+  const valid = Number.isFinite(v) && v >= 3 && v <= 500;
+  const net = valid ? v * (1 - commission) : 0;
+
   return (
-    <div className="creator-editor tg-box">
-      <h3 className="de-title"><Icon name="telegram" /> Tu Telegram privado (lo que vendes)</h3>
-      <p className="de-help">
-        Es el canal o grupo al que entra quien paga. Este enlace es secreto: no aparece en tu página, solo lo
-        recibe el comprador después de pagar.
-      </p>
-      <label className="ce-label">Enlace de tu canal o grupo privado</label>
-      <input className="auth-input" placeholder="https://t.me/+AbCdEf… o @tucanal" value={telegram} onChange={(e) => setTelegram(e.target.value)} />
-      <details className="tg-how">
-        <summary>Activar el bot (recomendado): entra quien paga y sale quien deja de pagar</summary>
-        <ol>
-          <li>En Telegram, abre tu canal o grupo y ve a Administradores.</li>
-          <li>Agrega al bot de VYRA como administrador con permiso para invitar y expulsar miembros.</li>
-          <li>Pega aquí abajo el ID de tu canal (empieza con -100). Si no sabes sacarlo, pide el servicio “Bot de acceso automático” y lo hacemos contigo.</li>
-        </ol>
-        <label className="ce-label">ID del canal o grupo</label>
-        <input className="auth-input" placeholder="-100XXXXXXXXXX" value={chatId} onChange={(e) => setChatId(e.target.value)} />
-      </details>
-      <div className="ce-actions">
-        <button className="button button-primary" type="button" disabled={busy} onClick={save}>
-          {busy ? "Guardando…" : "Guardar mi Telegram"} <Icon name="arrow" />
-        </button>
-      </div>
-      <Msg m={msg} />
+    <div>
+      <form className="creator-editor tg-box" onSubmit={save}>
+        <h3 className="de-title"><Icon name="telegram" /> Tu Telegram privado y su precio</h3>
+        <p className="de-help">
+          Es el canal o grupo al que entra quien paga. El enlace es secreto: no aparece en tu página, solo lo
+          recibe el comprador después de pagar.
+        </p>
+        <label className="ce-label">Enlace de tu canal o grupo privado</label>
+        <input className="auth-input" placeholder="https://t.me/+AbCdEf… o @tucanal" value={telegram} onChange={(e) => setTelegram(e.target.value)} />
+
+        <label className="ce-label">{main && main.interval_days !== 30 ? `Precio de "${main.name}"` : "Precio por mes"}</label>
+        <label className="price-input">
+          <span>$</span>
+          <input type="number" min={3} max={500} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Precio USD" />
+          <span>USD</span>
+        </label>
+        <div className="price-net">
+          {valid ? (
+            <>
+              Recibes <b>${net.toFixed(2)} USD</b> por cada pago
+              <span> · comisión de VYRA {Math.round(commission * 100)}% (${(v - net).toFixed(2)})</span>
+            </>
+          ) : (
+            <span className="warn-txt">El precio va de $3 a $500 USD</span>
+          )}
+        </div>
+        <p className="ce-hint">Lo que mejor funciona: entre $5 y $15 al mes. El comprador ve el equivalente en su moneda.</p>
+
+        <details className="tg-how">
+          <summary>Activar el bot (recomendado): entra quien paga y sale quien deja de pagar</summary>
+          <ol>
+            <li>En Telegram, abre tu canal o grupo y ve a Administradores.</li>
+            <li>Agrega a @VyraStudioBot como administrador con permiso para invitar y expulsar miembros.</li>
+            <li>Pega aquí el ID de tu canal (empieza con -100). Si no sabes sacarlo, déjalo vacío: lo hacemos contigo.</li>
+          </ol>
+          <label className="ce-label">ID del canal o grupo (opcional)</label>
+          <input className="auth-input" placeholder="-100XXXXXXXXXX" value={chatId} onChange={(e) => setChatId(e.target.value)} />
+        </details>
+
+        <div className="ce-actions">
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {busy ? "Guardando…" : guided ? "Guardar y seguir" : "Guardar cambios"} <Icon name="arrow" />
+          </button>
+        </div>
+        <Msg m={msg} />
+      </form>
+
+      {main && hasChannel && (
+        <details className="creator-editor tg-how" open={plans.length > 1}>
+          <summary>Más planes (opcional): trimestral, anual o VIP con otro precio</summary>
+          <PlansList creatorId={creator.id} plans={plans} commission={commission} reload={reload} />
+        </details>
+      )}
     </div>
   );
 }
 
-// ---------- 2. Planes ----------
-
-function PlansStep({ creatorId, plans, commission, reload, onNext, canNext }: { creatorId: string; plans: Plan[]; commission: number; reload: () => Promise<void>; onNext: () => void; canNext: boolean }) {
+function PlansList({ creatorId, plans, commission, reload }: { creatorId: string; plans: Plan[]; commission: number; reload: () => Promise<void> }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save(p: Partial<Plan> & { id?: string }) {
@@ -608,36 +753,22 @@ function PlansStep({ creatorId, plans, commission, reload, onNext, canNext }: { 
   }
 
   return (
-    <div className="creator-editor">
-      <h3 className="de-title">Precios de acceso a tu Telegram</h3>
-      <p className="ce-intro">
-        <b>Tú decides cuánto cuesta entrar.</b> Pon el precio de cada plan (de $3 a $500 USD) y debajo ves al
-        instante cuánto te llega. Se cobra solo cada periodo hasta que cancelen; si no renuevan, el bot los
-        saca. Lo que mejor funciona: un plan mensual accesible ($5–$15) y uno largo con descuento.
-      </p>
+    <div style={{ marginTop: 12 }}>
       {plans.map((p) => (
         <PlanRow key={p.id} plan={p} commission={commission} onSave={save} />
       ))}
       {plans.length < 4 && (
         <>
-          <h3 className="panel-section-title">{plans.length ? "Agregar otro plan" : "Tu primer plan"}</h3>
+          <h3 className="panel-section-title">Agregar otro plan</h3>
           <PlanRow
             key={`new-${plans.length}`}
-            plan={{ id: "", name: plans.length ? "" : "Acceso mensual", description: "", price_usd: 9, interval_days: 30, is_active: true, sort: plans.length }}
+            plan={{ id: "", name: "", description: "", price_usd: 25, interval_days: 90, is_active: true, sort: plans.length }}
             commission={commission}
             onSave={(p) => save({ ...p, id: undefined })}
           />
         </>
       )}
       <Msg m={msg} />
-      {plans.some((p) => p.is_active) && (
-        <div className="ce-actions">
-          <button type="button" className="button button-primary" onClick={onNext} disabled={!canNext}>
-            Seguir <Icon name="arrow" />
-          </button>
-          {!canNext && <span className="ce-hint">Guarda primero el enlace de tu Telegram (arriba).</span>}
-        </div>
-      )}
     </div>
   );
 }
@@ -701,7 +832,7 @@ function PlanRow({ plan, commission, onSave }: { plan: Plan; commission: number;
 
 // ---------- 3. Identidad ----------
 
-function IdentityStep({ userId, creatorId, priv, commission, onSaved }: { userId: string; creatorId: string; priv: Private | null; commission: number; onSaved: () => void }) {
+function IdentityStep({ userId, creatorId, priv, commission, guided, onSaved }: { userId: string; creatorId: string; priv: Private | null; commission: number; guided: boolean; onSaved: () => void }) {
   const [agree, setAgree] = useState(!!priv?.agreement_accepted_at);
   const pct = Math.round(Number(commission) * 100);
   const [legalName, setLegalName] = useState(priv?.legal_name ?? "");
@@ -803,7 +934,7 @@ function IdentityStep({ userId, creatorId, priv, commission, onSaved }: { userId
       )}
       <div className="ce-actions">
         <button className="button button-primary" disabled={busy} type="submit">
-          {busy ? "Enviando…" : "Enviar verificación y seguir"} <Icon name="arrow" />
+          {busy ? "Enviando…" : guided ? "Enviar y seguir" : "Guardar cambios"} <Icon name="arrow" />
         </button>
       </div>
       <Msg m={msg} />
@@ -1004,7 +1135,7 @@ function ImageDrop({ label, url, cover, busy, onFile, onClear }: { label: string
   );
 }
 
-function StyleStep({ userId, creator, plans, onSaved }: { userId: string; creator: Creator; plans: Plan[]; onSaved: () => void }) {
+function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string; creator: Creator; plans: Plan[]; onSaved: () => void; onBack?: () => void }) {
   const init = resolveTheme(creator.theme);
   const [t, setT] = useState<ThemeConfig>({
     template: init.tpl.key,
@@ -1111,9 +1242,15 @@ function StyleStep({ userId, creator, plans, onSaved }: { userId: string; creato
             <button className="button button-primary" disabled={busy || !!uploading} type="button" onClick={save}>
               {busy ? "Guardando…" : "Guardar diseño"} <Icon name="arrow" />
             </button>
-            <a className="button button-light" href={`/creador/${creator.username}`} target="_blank" rel="noreferrer">
-              Ver mi página <Icon name="arrow" />
-            </a>
+            {onBack ? (
+              <button className="button button-light" type="button" onClick={onBack}>
+                Volver a los pasos <Icon name="arrow" />
+              </button>
+            ) : (
+              <a className="button button-light" href={`/creador/${creator.username}`} target="_blank" rel="noreferrer">
+                Ver mi página <Icon name="arrow" />
+              </a>
+            )}
           </div>
           <Msg m={msg} />
         </div>
