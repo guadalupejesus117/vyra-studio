@@ -611,7 +611,6 @@ function TelegramPriceStep({
 }) {
   const main = plans.find((p) => p.is_active) ?? plans[0] ?? null;
   const [telegram, setTelegram] = useState("");
-  const [chatId, setChatId] = useState("");
   const [price, setPrice] = useState(String(main?.price_usd ?? 9));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -620,9 +619,8 @@ function TelegramPriceStep({
   useEffect(() => {
     if (!supabase) return;
     supabase.rpc("creator_private", { p_creator: creator.id }).then(({ data }) => {
-      const pr = ((data as { telegram_channel: string | null; telegram_chat_id: string | null }[]) ?? [])[0];
+      const pr = ((data as { telegram_channel: string | null }[]) ?? [])[0];
       setTelegram(pr?.telegram_channel ?? "");
-      setChatId(pr?.telegram_chat_id ?? "");
     });
   }, [creator.id]);
 
@@ -635,13 +633,12 @@ function TelegramPriceStep({
     if (!link) return setMsg({ ok: false, text: "Pega el enlace de tu canal o grupo privado de Telegram." });
     if (!/^(https?:\/\/)?(t\.me|telegram\.me)\/\S+$|^@[A-Za-z0-9_]{4,}$/i.test(link))
       return setMsg({ ok: false, text: "El enlace debe ser de Telegram, por ejemplo https://t.me/+AbCdEf o @tucanal." });
-    if (chatId.trim() && !/^-?\d{5,}$/.test(chatId.trim())) return setMsg({ ok: false, text: "El ID del canal son solo números (empieza con -100)." });
     if (!Number.isFinite(v) || v < 3 || v > 500) return setMsg({ ok: false, text: "El precio debe estar entre $3 y $500 USD." });
     setBusy(true);
     try {
       const { error } = await supabase
         .from("creators")
-        .update({ telegram_channel: link, telegram_chat_id: chatId.trim() || null })
+        .update({ telegram_channel: link })
         .eq("id", creator.id);
       if (error) throw error;
       const { error: pe } = main
@@ -698,16 +695,6 @@ function TelegramPriceStep({
         </div>
         <p className="ce-hint">Lo que mejor funciona: entre $5 y $15 al mes. El comprador ve el equivalente en su moneda.</p>
 
-        <details className="tg-how">
-          <summary>Activar el bot (recomendado): entra quien paga y sale quien deja de pagar</summary>
-          <ol>
-            <li>En Telegram, abre tu canal o grupo y ve a Administradores.</li>
-            <li>Agrega a @VyraStudioBot como administrador con permiso para invitar y expulsar miembros.</li>
-            <li>Pega aquí el ID de tu canal (empieza con -100). Si no sabes sacarlo, déjalo vacío: lo hacemos contigo.</li>
-          </ol>
-          <label className="ce-label">ID del canal o grupo (opcional)</label>
-          <input className="auth-input" placeholder="-100XXXXXXXXXX" value={chatId} onChange={(e) => setChatId(e.target.value)} />
-        </details>
 
         <div className="ce-actions">
           <button className="button button-primary" type="submit" disabled={busy}>
@@ -716,6 +703,8 @@ function TelegramPriceStep({
         </div>
         <Msg m={msg} />
       </form>
+
+      {hasChannel && <TelegramBotLink />}
 
       {main && hasChannel && (
         <details className="creator-editor tg-how" open={plans.length > 1}>
@@ -1257,6 +1246,121 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
 
         <LivePreview creator={creator} plans={plans} theme={t} />
       </div>
+    </div>
+  );
+}
+
+// ---------- Bot de Telegram: vincular el canal con un código ----------
+// La creadora agrega al bot como admin y publica un código en su canal; el bot
+// lo detecta, guarda el canal y borra el mensaje. Sin IDs a mano.
+
+type BotStatus = {
+  enabled: boolean;
+  bot?: string;
+  linked: boolean;
+  title?: string | null;
+  admin?: boolean;
+  canInvite?: boolean;
+  canRemove?: boolean;
+};
+
+function TelegramBotLink() {
+  const [st, setSt] = useState<BotStatus | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const check = useCallback(async () => {
+    const res = await fetch("/api/telegram/link", { headers: await authHeader() });
+    const j = (await res.json().catch(() => ({}))) as BotStatus & { error?: string };
+    if (!res.ok) return setMsg({ ok: false, text: j.error ?? "No se pudo revisar el bot." });
+    setSt(j);
+    return j;
+  }, []);
+
+  useEffect(() => {
+    check();
+  }, [check]);
+
+  // Mientras hay un código pendiente, revisamos cada 4 s si ya se vinculó
+  useEffect(() => {
+    if (!code) return;
+    const t = setInterval(async () => {
+      const j = await check();
+      if (j && j.linked && j.canInvite && j.canRemove) {
+        setCode(null);
+        setMsg({ ok: true, text: "Listo: tu canal quedó conectado al bot." });
+      }
+    }, 4000);
+    return () => clearInterval(t);
+  }, [code, check]);
+
+  async function makeCode() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/telegram/link", { method: "POST", headers: await authHeader() });
+      const j = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
+      if (!res.ok || !j.code) throw new Error(j.error ?? "No se pudo generar el código.");
+      setCode(j.code);
+    } catch (e) {
+      setMsg({ ok: false, text: errText(e, "No se pudo generar el código.") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!st) return null;
+  const bot = st.bot ? `@${st.bot}` : "el bot de VYRA";
+  const ok = st.linked && st.canInvite && st.canRemove;
+  const addLink = st.bot
+    ? `https://t.me/${st.bot}?startchannel&admin=invite_users+restrict_members+delete_messages+post_messages`
+    : null;
+
+  return (
+    <div className="creator-editor tg-box bot-link">
+      <h3 className="de-title"><Icon name="telegram" /> Bot de acceso automático</h3>
+      {!st.enabled ? (
+        <p className="de-help">El bot todavía no está activo en VYRA. Mientras tanto, quien pague recibe el enlace de tu canal.</p>
+      ) : ok ? (
+        <>
+          <p className="bot-ok"><Icon name="check" /> Conectado{st.title ? <> a <b>{st.title}</b></> : null}. Quien paga entra con una invitación de un solo uso y el bot lo saca cuando se le vence.</p>
+          <button className="button button-light" type="button" onClick={makeCode} disabled={busy}>Cambiar de canal</button>
+        </>
+      ) : (
+        <>
+          {st.linked && (
+            <p className="warn-txt">El bot perdió permisos en tu canal{st.title ? ` "${st.title}"` : ""}. Vuelve a hacerlo administrador con permiso para invitar y expulsar miembros.</p>
+          )}
+          <p className="de-help">Así entra solo quien paga y sale quien deja de pagar. Toma un minuto:</p>
+          <ol className="bot-steps">
+            <li>
+              Agrega a <b>{bot}</b> como administrador de tu canal o grupo, con permiso para <b>invitar</b> y <b>expulsar</b> miembros.
+              {addLink && <> <a href={addLink} target="_blank" rel="noreferrer">Abrir en Telegram</a></>}
+            </li>
+            <li>Genera tu código y publícalo como mensaje en ese canal o grupo.</li>
+            <li>El bot lo detecta, borra el mensaje y aquí verás "Conectado".</li>
+          </ol>
+          {code ? (
+            <div className="bot-code">
+              <code>{code}</code>
+              <button className="button button-light" type="button" onClick={() => navigator.clipboard?.writeText(code)}>Copiar</button>
+              <span className="ce-hint">Esperando a que lo publiques… (vale 24 horas)</span>
+            </div>
+          ) : (
+            <button className="button button-primary" type="button" onClick={makeCode} disabled={busy}>
+              {busy ? "Generando…" : "Generar mi código"} <Icon name="arrow" />
+            </button>
+          )}
+        </>
+      )}
+      {code && ok && (
+        <div className="bot-code">
+          <code>{code}</code>
+          <span className="ce-hint">Publícalo en el canal nuevo para cambiarte.</span>
+        </div>
+      )}
+      <Msg m={msg} />
     </div>
   );
 }

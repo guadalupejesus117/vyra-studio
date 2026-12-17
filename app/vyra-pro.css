@@ -1701,3 +1701,13 @@ body:has(.v-page) .legal-bar {
     gap: 24px;
   }
 }
+
+/* Bot de acceso automático (vincular canal con código) */
+.bot-link .bot-steps { margin: 10px 0 16px; padding-left: 22px; list-style: decimal; font-size: 0.92rem; line-height: 1.55; color: rgba(255,255,255,0.82); }
+.bot-link .bot-steps li { margin: 4px 0; }
+.bot-link .bot-steps a { color: #f0a6d8; text-decoration: underline; margin-left: 4px; }
+.bot-link .bot-ok { display: flex; gap: 8px; align-items: flex-start; font-size: 0.95rem; line-height: 1.5; color: rgba(255,255,255,0.85); margin: 6px 0 14px; }
+.bot-link .bot-ok svg { color: #7ee2b8; flex: none; margin-top: 3px; }
+.bot-link .bot-code { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
+.bot-link .bot-code code { font-size: 1.15rem; letter-spacing: 0.08em; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px dashed rgba(240,166,216,0.6); color: #fff; }
+.bot-link > button.button { width: auto; align-self: flex-start; }

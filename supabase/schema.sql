@@ -1000,6 +1000,38 @@ grant execute on function public.admin_stats() to authenticated;
 notify pgrst, 'reload schema';
 
 -- ============================================================
+-- Bot de Telegram: vincular el canal con un código (dic 2026)
+-- La creadora ya no escribe el ID del canal a mano: genera un código en su
+-- panel, lo publica en su canal y el bot (que ya es admin) guarda el ID.
+-- Así nadie puede apuntar su página al canal de otra persona.
+create table if not exists public.telegram_link_codes (
+  creator_id uuid primary key references public.creators(id) on delete cascade,
+  code text not null unique,
+  created_at timestamptz not null default now()
+);
+alter table public.telegram_link_codes enable row level security;
+revoke all on public.telegram_link_codes from anon, authenticated;
+
+create or replace function public.protect_creator_telegram()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if public.is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.telegram_chat_id := null;
+  else
+    new.telegram_chat_id := old.telegram_chat_id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_creator_telegram on public.creators;
+create trigger protect_creator_telegram
+  before insert or update on public.creators
+  for each row execute function public.protect_creator_telegram();
+
+-- ============================================================
 -- Acceso del servidor (service_role). Los proyectos nuevos de Supabase ya no
 -- dan permisos automáticos a las tablas; sin esto el servidor de Vyra no puede
 -- leer perfiles ni registrar pagos (el panel admin respondía "Solo un
