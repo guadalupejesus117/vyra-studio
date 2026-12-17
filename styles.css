@@ -635,3 +635,4 @@ video.t-bgvid.blur{width:calc(100% + 60px);height:calc(100% + 60px)}
 .my-sticker button{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:0;background:#2a1a3d;color:#fff;cursor:pointer;font:700 12px var(--font)}
 .my-sticker-add{position:relative;cursor:pointer;color:#cbbfdd;font:600 11px var(--font);text-align:center;border-style:dashed;flex-direction:column;gap:4px;display:flex;align-items:center;justify-content:center}
 .my-sticker-add input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.t-roam img,.cp-sticker{will-change:transform}

@@ -8,6 +8,8 @@ import ThemeFrame from "@/components/ThemeFrame";
 import CreatorProfile, { type ProfileData } from "@/components/CreatorProfile";
 import { ACCENTS, ART_GALLERY, FONTS, MAX_MY_STICKERS, TEMPLATES, cleanTheme, isVideo, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import Icon from "@/components/Icon";
+import LoopVideo from "@/components/LoopVideo";
+import { prepareMedia } from "@/lib/optimizeMedia";
 
 // Alta guiada de creadora, en 4 pasos (+ diseño opcional):
 // 1 Tu página · 2 Telegram y precios · 3 Verificación (identidad + acuerdo) · 4 Cobro
@@ -249,7 +251,7 @@ function StatusCard({ creator, priv, allDone }: { creator: Creator | null; priv:
       <div className="pg-banner" style={{ "--t-accent": th.accent } as React.CSSProperties}>
         {isVideo(th.coverUrl) ? (
           <div className="pg-banner-cover">
-            <video className="cp-cover-vid" src={th.coverUrl} autoPlay muted loop playsInline aria-hidden="true" />
+            <LoopVideo className="cp-cover-vid" src={th.coverUrl} label="Portada de tu página" />
           </div>
         ) : (
           <div className="pg-banner-cover" style={{ backgroundImage: `url("${th.coverUrl}")` }} />
@@ -1138,22 +1140,15 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
 
 // ---------- Diseño de la página ----------
 
-// Portada y fondo: foto, GIF animado o video corto en bucle (sin sonido).
-const MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
-const MAX_IMAGE_MB = 8;
-const MAX_VIDEO_MB = 20;
-
-function mediaTooBig(file: File) {
-  const video = file.type.startsWith("video/");
-  const max = video ? MAX_VIDEO_MB : MAX_IMAGE_MB;
-  return file.size > max * 1024 * 1024 ? `${video ? "El video" : "La imagen"} debe pesar menos de ${max} MB.` : null;
-}
+// Portada y fondo: foto, animación (GIF/WebP/PNG animado) o video corto en bucle, sin sonido.
+// Antes de subir, lib/optimizeMedia comprime las fotos y revisa peso y duración.
+const MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime";
 
 function ImageDrop({ label, url, cover, busy, onFile, onClear }: { label: string; url: string | null | undefined; cover?: boolean; busy: boolean; onFile: (f: File) => void; onClear: () => void }) {
   return (
     <>
       <label className={`de-drop${url ? " has" : ""}${cover ? " cover" : ""}`} style={url && !isVideo(url) ? { backgroundImage: `url("${url}")` } : undefined}>
-        {isVideo(url) && <video src={url!} autoPlay muted loop playsInline />}
+        {isVideo(url) && <video src={url!} autoPlay muted loop playsInline preload="metadata" />}
         <input type="file" accept={MEDIA_ACCEPT} disabled={busy} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} aria-label={label} />
         <span className="de-drop-txt">
           <Icon name="image" size={20} />
@@ -1206,12 +1201,12 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
   const set = (p: Partial<ThemeConfig>) => setT((x) => ({ ...x, ...p }));
 
   async function upload(file: File, kind: "cover" | "bg") {
-    const big = mediaTooBig(file);
-    if (big) return setMsg({ ok: false, text: big });
     setUploading(kind);
     setMsg(null);
     try {
-      const url = await uploadPublic(userId, file, kind === "cover" ? "portada" : "fondo");
+      const prep = await prepareMedia(file, "wide");
+      if ("error" in prep) return setMsg({ ok: false, text: prep.error });
+      const url = await uploadPublic(userId, prep.file, kind === "cover" ? "portada" : "fondo");
       set(kind === "cover" ? { cover_url: url } : { bg_url: url });
     } catch (err) {
       setMsg({ ok: false, text: errText(err, "No se pudo subir la imagen.") });
@@ -1222,11 +1217,12 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
 
   async function addSticker(file: File) {
     if (!/^image\/(png|gif|webp)$/.test(file.type)) return setMsg({ ok: false, text: "Las calcomanías deben ser PNG, GIF o WebP (mejor con fondo transparente)." });
-    if (file.size > 3 * 1024 * 1024) return setMsg({ ok: false, text: "Cada calcomanía debe pesar menos de 3 MB." });
     setUploading("sticker");
     setMsg(null);
     try {
-      const url = await uploadPublic(userId, file, "sticker");
+      const prep = await prepareMedia(file, "sticker");
+      if ("error" in prep) return setMsg({ ok: false, text: prep.error });
+      const url = await uploadPublic(userId, prep.file, "sticker");
       setT((x) => ({ ...x, stickers: true, my_stickers: [...(x.my_stickers ?? []), url].slice(0, MAX_MY_STICKERS) }));
     } catch (err) {
       setMsg({ ok: false, text: errText(err, "No se pudo subir la calcomanía.") });
@@ -1264,14 +1260,14 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="image" /> Portada</h3>
-            <p className="de-help">La imagen ancha de arriba. Sube una foto, un GIF animado o un video corto (se reproduce en bucle y sin sonido), o elige una ilustración. Si no eliges nada, se usa la del ambiente.</p>
+            <p className="de-help">La imagen ancha de arriba. Sube una foto, una animación (GIF o WebP animado) o un video corto MP4 (se repite solo y sin sonido), o elige una ilustración. Las fotos se comprimen solas; para animaciones largas usa MP4, pesa mucho menos que un GIF. Si no eliges nada, se usa la del ambiente.</p>
             <ImageDrop label="Subir foto, GIF o video" url={t.cover_url} cover busy={uploading === "cover"} onFile={(f) => upload(f, "cover")} onClear={() => set({ cover_url: null })} />
             <ArtGallery value={t.cover_url} onPick={(url) => set({ cover_url: url })} />
           </div>
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="layers" /> Fondo de la página</h3>
-            <p className="de-help">Una foto, GIF o video corto detrás de todo, o una ilustración. Si no eliges nada, se usa la ilustración del ambiente.</p>
+            <p className="de-help">Cualquier foto, GIF o video corto que quieras detrás de todo (hasta 60 s, se repite solo), o una ilustración. Si no eliges nada, se usa la ilustración del ambiente.</p>
             <ImageDrop label="Subir foto, GIF o video de fondo" url={t.bg_url} busy={uploading === "bg"} onFile={(f) => upload(f, "bg")} onClear={() => set({ bg_url: null })} />
             <ArtGallery value={t.bg_url} onPick={(url) => set({ bg_url: url, overlay: t.bg_url ? t.overlay : 25 })} />
             {t.bg_url && (

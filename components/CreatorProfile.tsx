@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
 import { isVideo, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import StickyCta from "@/components/StickyCta";
+import LoopVideo from "@/components/LoopVideo";
 
 // Maquetación de la página pública de una creadora. La usan la página real
 // (/creador/usuario) y la vista previa del editor, para que se vean idénticas.
@@ -39,7 +40,7 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
       <div className="cp-hero">
         {isVideo(coverUrl) ? (
           <div className="cp-cover">
-            <video className="cp-cover-vid" src={coverUrl} autoPlay muted loop playsInline aria-hidden="true" />
+            <LoopVideo className="cp-cover-vid" src={coverUrl} label={`Portada de ${c.displayName}`} />
           </div>
         ) : (
           <div className="cp-cover" style={{ backgroundImage: `url("${coverUrl}")` }} />

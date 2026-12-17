@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import LoopVideo from "@/components/LoopVideo";
 import { FONT_HREF, isVideo, resolveTheme, type ThemeConfig } from "@/lib/themes";
 
 // Envuelve la página pública con el diseño elegido por la creadora.
@@ -50,7 +51,7 @@ export default function ThemeFrame({
       {bgUrl && (
         <div className="t-bgimg" aria-hidden="true">
           {isVideo(bgUrl) ? (
-            <video className={`t-bgimg-pic t-bgvid${blur ? " blur" : ""}`} src={bgUrl} autoPlay muted loop playsInline />
+            <LoopVideo className={`t-bgimg-pic t-bgvid${blur ? " blur" : ""}`} src={bgUrl} label="Fondo animado" />
           ) : (
             <div className={`t-bgimg-pic${blur ? " blur" : ""}`} style={{ backgroundImage: `url("${bgUrl}")` }} />
           )}
@@ -85,6 +86,7 @@ export default function ThemeFrame({
               key={i}
               src={stickers[i % stickers.length]}
               alt=""
+              decoding="async"
               className={dir ? "rev" : undefined}
               style={{ top: `${y}%`, width: s, animationDuration: `${dur}s, 4s`, animationDelay: `${delay}s, ${delay / 3}s` }}
             />

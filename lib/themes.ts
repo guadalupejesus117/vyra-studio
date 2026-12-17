@@ -19,9 +19,9 @@ export type ThemeConfig = {
 
 export const MAX_MY_STICKERS = 4;
 
-/** Portada o fondo en video (MP4/WebM en bucle). Los GIF se muestran como imagen. */
+/** Portada o fondo en video (MP4/WebM/MOV en bucle). Los GIF se muestran como imagen. */
 export function isVideo(u: string | null | undefined) {
-  return !!u && /\.(mp4|webm)(\?|$)/i.test(u);
+  return !!u && /\.(mp4|webm|mov)(\?|$)/i.test(u);
 }
 
 export type Template = {
