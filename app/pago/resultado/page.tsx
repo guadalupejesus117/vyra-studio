@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
@@ -11,9 +11,12 @@ import Icon from "@/components/Icon";
 type CS = { status: string; amount_usd: number; creator_id: string; creators: { display_name: string; username: string } | null };
 
 function Result() {
-  const c = useSearchParams().get("c") ?? "";
+  const params = useSearchParams();
+  const c = params.get("c") ?? "";
+  const canceled = params.get("cancelado") === "1";
   const [cs, setCs] = useState<CS | null>(null);
   const [tries, setTries] = useState(0);
+  const triesRef = useRef(0);
   const [access, setAccess] = useState<{ link: string; personal: boolean } | null>(null);
 
   useEffect(() => {
@@ -31,23 +34,41 @@ function Result() {
       setCs(row);
       if (row?.status === "paid") {
         setAccess(await fetchMyAccess(row.creator_id));
-      } else if (row?.status === "open") {
+      } else if (row?.status === "open" && !canceled) {
         setTries((t) => t + 1);
-        setTimeout(tick, 2000);
+        // Cripto puede tardar 10–30 min en confirmarse: después del primer
+        // minuto se consulta cada 10 s en vez de cada 2 s.
+        setTimeout(tick, triesRef.current++ < 30 ? 2000 : 10000);
       }
     };
     tick();
     return () => {
       on = false;
     };
-  }, [c]);
+  }, [c, canceled]);
 
   const name = cs?.creators?.display_name ?? "el creador";
   return (
     <>
-      {(!cs || cs.status === "open") && (
+      {canceled && (!cs || cs.status === "open") && (
         <p className="hero-lead">
-          Esperando la confirmación del procesador de pagos…{tries > 15 && " Puede tardar unos minutos; te llegará a tu panel."}
+          Cancelaste el pago. No se hizo ningún cargo.{" "}
+          {cs?.creators && (
+            <Link className="under-link" href={`/creador/${cs.creators.username}`}>Volver a intentarlo <Icon name="arrow" /></Link>
+          )}
+        </p>
+      )}
+      {!canceled && (!cs || cs.status === "open") && (
+        <p className="hero-lead">
+          Esperando la confirmación del pago…
+          {tries > 15 &&
+            " Con cripto puede tardar de 10 a 30 minutos según la red. Puedes cerrar esta página: cuando se confirme, tu acceso aparece en tu panel."}
+          {tries > 15 && (
+            <>
+              {" "}
+              <Link className="under-link" href="/panel">Ir a mi panel <Icon name="arrow" /></Link>
+            </>
+          )}
         </p>
       )}
       {cs?.status === "paid" && (

@@ -422,6 +422,7 @@ export default function AdminPage() {
                   <th>Correo</th>
                   <th>Nombre</th>
                   <th>Rol</th>
+                  <th>Contraseña</th>
                 </tr>
               </thead>
               <tbody>
@@ -446,6 +447,7 @@ export default function AdminPage() {
                         </select>
                       )}
                     </td>
+                    <td>{p.role !== "admin" && <RecoveryLink userId={p.id} onDone={setFlash} />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1015,6 +1017,40 @@ function NewServiceForm({ onAdd }: { onAdd: (p: ServicePatch) => void }) {
       />
       <h3 className="panel-section-title">Servicios actuales</h3>
     </>
+  );
+}
+
+// Enlace para poner contraseña nueva sin depender del correo de Supabase.
+function RecoveryLink({ userId, onDone }: { userId: string; onDone: (m: { ok: boolean; text: string }) => void }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function make() {
+    if (!supabase) return;
+    setBusy(true);
+    const { data } = await supabase.auth.getSession();
+    const res = await fetch("/api/admin/recovery-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+      body: JSON.stringify({ userId }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { link?: string; error?: string };
+    setBusy(false);
+    if (!res.ok || !body.link) return onDone({ ok: false, text: body.error ?? "No se pudo crear el enlace." });
+    setLink(body.link);
+    try {
+      await navigator.clipboard.writeText(body.link);
+      onDone({ ok: true, text: "Enlace copiado. Mándaselo a la persona por Telegram o WhatsApp (es de un solo uso)." });
+    } catch {
+      onDone({ ok: true, text: "Enlace creado. Cópialo y mándaselo a la persona (es de un solo uso)." });
+    }
+  }
+
+  if (link) return <input className="auth-input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />;
+  return (
+    <button type="button" className="button button-ghost" disabled={busy} onClick={make}>
+      {busy ? "Creando…" : "Enlace para cambiarla"}
+    </button>
   );
 }
 

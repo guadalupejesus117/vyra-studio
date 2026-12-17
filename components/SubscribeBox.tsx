@@ -83,7 +83,7 @@ export default function SubscribeBox({ creatorId, username, plans, adult = false
 
   async function subscribe(planId: string | null) {
     if (!(await getSupabase())) return;
-    if (!userId) return router.push(`/login?next=/creador/${username}`);
+    if (!userId) return router.push(`/login?modo=registro&next=/creador/${username}`);
     if (!planId) return setMsg("Este creador aún no tiene un plan configurado.");
     if (!age) return setMsg(adult ? "Confirma que eres mayor de 18 años y aceptas los Términos." : "Acepta los Términos para continuar.");
     setBusy(true);

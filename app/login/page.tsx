@@ -6,6 +6,25 @@ import SiteHeader from "@/components/SiteHeader";
 import { supabase, isSupabaseReady } from "@/lib/supabaseClient";
 import Icon from "@/components/Icon";
 
+// Mensajes de Supabase (en inglés) a español claro.
+function esError(m: string) {
+  const t = m.toLowerCase();
+  if (t.includes("invalid login credentials")) return "Correo o contraseña incorrectos.";
+  if (t.includes("already registered") || t.includes("already been registered")) return "Ese correo ya tiene cuenta. Inicia sesión.";
+  if (t.includes("password should be at least") || t.includes("weak")) return "La contraseña debe tener al menos 6 caracteres.";
+  if (t.includes("email not confirmed")) return "Tu correo aún no está confirmado. Escríbenos y lo activamos.";
+  if (t.includes("not authorized") || t.includes("rate limit") || t.includes("over_email_send_rate_limit"))
+    return "No pudimos enviar el correo en este momento. Escríbenos por Telegram o WhatsApp y te ayudamos.";
+  if (t.includes("invalid") && t.includes("email")) return "Ese correo no es válido.";
+  return m;
+}
+
+function nextPath(fallback: string) {
+  const n = new URLSearchParams(window.location.search).get("next");
+  // Solo rutas internas, nunca otro sitio.
+  return n && n.startsWith("/") && !n.startsWith("//") ? n : fallback;
+}
+
 export default function Login() {
   const router = useRouter();
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -35,7 +54,11 @@ export default function Login() {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/restablecer`,
     });
-    setMsg(error ? error.message : "Te enviamos un correo para crear una contraseña nueva.");
+    setMsg(
+      error
+        ? esError(error.message)
+        : "Si el correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva. Si no llega en 10 minutos, escríbenos y te mandamos el enlace directo."
+    );
   }
 
   async function submit(e: React.FormEvent) {
@@ -58,7 +81,7 @@ export default function Login() {
         });
         if (error) throw error;
         if (data.session) {
-          router.push(creator ? "/panel?creadora=1" : "/panel");
+          router.push(creator ? "/panel?creadora=1" : nextPath("/panel"));
           return;
         }
         setMsg("Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.");
@@ -68,12 +91,10 @@ export default function Login() {
           password: pw,
         });
         if (error) throw error;
-        const next =
-          new URLSearchParams(window.location.search).get("next") || "/panel";
-        router.push(next);
+        router.push(nextPath("/panel"));
       }
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Ocurrió un error.");
+      setMsg(err instanceof Error ? esError(err.message) : "Ocurrió un error.");
     } finally {
       setLoading(false);
     }
