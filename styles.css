@@ -612,3 +612,26 @@ select.auth-input{appearance:auto}
 .cp-preview .cp-sticker-0{left:4px;top:4px}.cp-preview .cp-sticker-1{right:4px}
 .t-light .t-art-pic{opacity:.6}
 .t-light .cp .cp-cover{box-shadow:0 16px 40px color-mix(in srgb,var(--t-accent) 18%,transparent)}
+
+/* Portada / fondo en video y calcomanías que recorren la página */
+.cp-cover{position:relative}
+.cp-cover-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+video.t-bgvid{width:100%;height:100%;object-fit:cover}
+video.t-bgvid.blur{width:calc(100% + 60px);height:calc(100% + 60px)}
+.t-roam{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.t-roam img{position:absolute;left:0;height:auto;opacity:.9;filter:drop-shadow(0 6px 12px #0002);animation:tRoam linear infinite,cpBob ease-in-out infinite}
+.t-roam img.rev{animation-name:tRoamRev,cpBob}
+@keyframes tRoam{from{transform:translateX(-140px) rotate(-10deg)}to{transform:translateX(calc(100vw + 40px)) rotate(10deg)}}
+@keyframes tRoamRev{from{transform:translateX(calc(100vw + 40px)) rotate(10deg)}to{transform:translateX(-140px) rotate(-10deg)}}
+.t-contained .t-roam img{animation-name:tRoamBox,cpBob}
+.t-contained .t-roam img.rev{animation-name:tRoamBoxRev,cpBob}
+@keyframes tRoamBox{from{transform:translateX(-100px)}to{transform:translateX(520px)}}
+@keyframes tRoamBoxRev{from{transform:translateX(520px)}to{transform:translateX(-100px)}}
+@media(prefers-reduced-motion:reduce){.t-roam{display:none}}
+.de-drop video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.my-stickers{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.my-sticker{position:relative;width:78px;height:78px;border-radius:14px;background:#ffffff0a repeating-conic-gradient(#ffffff08 0 25%,transparent 0 50%) 0 0/16px 16px;border:1px solid #ffffff1f;display:grid;place-items:center}
+.my-sticker img{max-width:64px;max-height:64px}
+.my-sticker button{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:0;background:#2a1a3d;color:#fff;cursor:pointer;font:700 12px var(--font)}
+.my-sticker-add{position:relative;cursor:pointer;color:#cbbfdd;font:600 11px var(--font);text-align:center;border-style:dashed;flex-direction:column;gap:4px;display:flex;align-items:center;justify-content:center}
+.my-sticker-add input{position:absolute;inset:0;opacity:0;cursor:pointer}

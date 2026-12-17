@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
-import { resolveTheme, type ThemeConfig } from "@/lib/themes";
+import { isVideo, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import StickyCta from "@/components/StickyCta";
 
 // Maquetación de la página pública de una creadora. La usan la página real
@@ -37,10 +37,16 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
   return (
     <div className={`cp${preview ? " cp-preview" : ""}`}>
       <div className="cp-hero">
-        <div className="cp-cover" style={{ backgroundImage: `url("${coverUrl}")` }} />
-        {stickers.map((s, i) => (
+        {isVideo(coverUrl) ? (
+          <div className="cp-cover">
+            <video className="cp-cover-vid" src={coverUrl} autoPlay muted loop playsInline aria-hidden="true" />
+          </div>
+        ) : (
+          <div className="cp-cover" style={{ backgroundImage: `url("${coverUrl}")` }} />
+        )}
+        {stickers.slice(0, 3).map((s, i) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={i} className={`cp-sticker cp-sticker-${i}`} src={`/stickers/${s}.svg`} alt="" aria-hidden="true" />
+          <img key={i} className={`cp-sticker cp-sticker-${i}`} src={s} alt="" aria-hidden="true" />
         ))}
       </div>
 

@@ -12,8 +12,17 @@ export type ThemeConfig = {
   bg_url?: string | null;
   overlay?: number; // 0–85: qué tanto se oscurece la imagen de fondo
   blur?: boolean; // desenfocar la imagen de fondo
-  stickers?: boolean; // mostrar calcomanías del ambiente (por defecto: sí si el ambiente trae)
+  stickers?: boolean; // mostrar calcomanías (por defecto: sí)
+  my_stickers?: string[]; // calcomanías propias subidas por la creadora (PNG/GIF/WebP), máx. 4
+  roam?: boolean; // las calcomanías recorren toda la página (detrás del contenido)
 };
+
+export const MAX_MY_STICKERS = 4;
+
+/** Portada o fondo en video (MP4/WebM en bucle). Los GIF se muestran como imagen. */
+export function isVideo(u: string | null | undefined) {
+  return !!u && /\.(mp4|webm)(\?|$)/i.test(u);
+}
 
 export type Template = {
   key: string;
@@ -83,10 +92,13 @@ export function resolveTheme(t: ThemeConfig | null | undefined) {
   const coverUrl = safeUrl(t?.cover_url);
   const overlay = Math.min(85, Math.max(0, Math.round(Number(t?.overlay ?? 45)) || 0));
   const blur = Boolean(t?.blur);
-  const stickers = t?.stickers === false ? [] : tpl.stickers;
+  const mine = (Array.isArray(t?.my_stickers) ? t!.my_stickers : []).map(safeUrl).filter((u): u is string => !!u).slice(0, MAX_MY_STICKERS);
+  // Calcomanías: las propias mandan; si no hay, las del ambiente.
+  const stickers = t?.stickers === false ? [] : mine.length ? mine : tpl.stickers.map((k) => `/stickers/${k}.svg`);
+  const roam = Boolean(t?.roam) && stickers.length > 0;
   // Fondo subido por la creadora: manda. Si no, la ilustración del ambiente.
   return {
-    tpl, accent, font, bgUrl, overlay, blur, stickers,
+    tpl, accent, font, bgUrl, overlay, blur, stickers, mine, roam,
     coverUrl: coverUrl ?? tpl.art,
     customCover: !!coverUrl,
     light: tpl.light && !bgUrl,
@@ -100,5 +112,7 @@ export function cleanTheme(t: ThemeConfig): ThemeConfig {
     cover_url: r.customCover ? r.coverUrl : null,
     bg_url: r.bgUrl, overlay: r.overlay, blur: r.blur,
     stickers: t.stickers !== false,
+    my_stickers: r.mine,
+    roam: Boolean(t.roam),
   };
 }

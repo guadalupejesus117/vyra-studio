@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { authHeader } from "@/lib/access";
 import ThemeFrame from "@/components/ThemeFrame";
 import CreatorProfile, { type ProfileData } from "@/components/CreatorProfile";
-import { ACCENTS, ART_GALLERY, FONTS, TEMPLATES, cleanTheme, resolveTheme, type ThemeConfig } from "@/lib/themes";
+import { ACCENTS, ART_GALLERY, FONTS, MAX_MY_STICKERS, TEMPLATES, cleanTheme, isVideo, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import Icon from "@/components/Icon";
 
 // Alta guiada de creadora, en 4 pasos (+ diseño opcional):
@@ -247,7 +247,13 @@ function StatusCard({ creator, priv, allDone }: { creator: Creator | null; priv:
     const th = resolveTheme(creator.theme);
     return (
       <div className="pg-banner" style={{ "--t-accent": th.accent } as React.CSSProperties}>
-        <div className="pg-banner-cover" style={{ backgroundImage: `url("${th.coverUrl}")` }} />
+        {isVideo(th.coverUrl) ? (
+          <div className="pg-banner-cover">
+            <video className="cp-cover-vid" src={th.coverUrl} autoPlay muted loop playsInline aria-hidden="true" />
+          </div>
+        ) : (
+          <div className="pg-banner-cover" style={{ backgroundImage: `url("${th.coverUrl}")` }} />
+        )}
         <div className="pg-banner-body">
           <div className="pg-banner-av">
             {creator.avatar_url ? (
@@ -1132,11 +1138,23 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
 
 // ---------- Diseño de la página ----------
 
+// Portada y fondo: foto, GIF animado o video corto en bucle (sin sonido).
+const MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
+const MAX_IMAGE_MB = 8;
+const MAX_VIDEO_MB = 20;
+
+function mediaTooBig(file: File) {
+  const video = file.type.startsWith("video/");
+  const max = video ? MAX_VIDEO_MB : MAX_IMAGE_MB;
+  return file.size > max * 1024 * 1024 ? `${video ? "El video" : "La imagen"} debe pesar menos de ${max} MB.` : null;
+}
+
 function ImageDrop({ label, url, cover, busy, onFile, onClear }: { label: string; url: string | null | undefined; cover?: boolean; busy: boolean; onFile: (f: File) => void; onClear: () => void }) {
   return (
     <>
-      <label className={`de-drop${url ? " has" : ""}${cover ? " cover" : ""}`} style={url ? { backgroundImage: `url("${url}")` } : undefined}>
-        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} aria-label={label} />
+      <label className={`de-drop${url ? " has" : ""}${cover ? " cover" : ""}`} style={url && !isVideo(url) ? { backgroundImage: `url("${url}")` } : undefined}>
+        {isVideo(url) && <video src={url!} autoPlay muted loop playsInline />}
+        <input type="file" accept={MEDIA_ACCEPT} disabled={busy} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} aria-label={label} />
         <span className="de-drop-txt">
           <Icon name="image" size={20} />
           {busy ? "Subiendo…" : url ? "Cambiar imagen" : label}
@@ -1178,15 +1196,18 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
     overlay: init.overlay,
     blur: init.blur,
     stickers: creator.theme?.stickers !== false,
+    my_stickers: init.mine,
+    roam: init.roam,
   });
   const tplArt = TEMPLATES.find((x) => x.key === t.template)?.stickers.length ?? 0;
-  const [uploading, setUploading] = useState<"cover" | "bg" | null>(null);
+  const [uploading, setUploading] = useState<"cover" | "bg" | "sticker" | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (p: Partial<ThemeConfig>) => setT((x) => ({ ...x, ...p }));
 
   async function upload(file: File, kind: "cover" | "bg") {
-    if (file.size > 5 * 1024 * 1024) return setMsg({ ok: false, text: "La imagen debe pesar menos de 5 MB." });
+    const big = mediaTooBig(file);
+    if (big) return setMsg({ ok: false, text: big });
     setUploading(kind);
     setMsg(null);
     try {
@@ -1194,6 +1215,21 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
       set(kind === "cover" ? { cover_url: url } : { bg_url: url });
     } catch (err) {
       setMsg({ ok: false, text: errText(err, "No se pudo subir la imagen.") });
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function addSticker(file: File) {
+    if (!/^image\/(png|gif|webp)$/.test(file.type)) return setMsg({ ok: false, text: "Las calcomanías deben ser PNG, GIF o WebP (mejor con fondo transparente)." });
+    if (file.size > 3 * 1024 * 1024) return setMsg({ ok: false, text: "Cada calcomanía debe pesar menos de 3 MB." });
+    setUploading("sticker");
+    setMsg(null);
+    try {
+      const url = await uploadPublic(userId, file, "sticker");
+      setT((x) => ({ ...x, stickers: true, my_stickers: [...(x.my_stickers ?? []), url].slice(0, MAX_MY_STICKERS) }));
+    } catch (err) {
+      setMsg({ ok: false, text: errText(err, "No se pudo subir la calcomanía.") });
     } finally {
       setUploading(null);
     }
@@ -1228,15 +1264,15 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="image" /> Portada</h3>
-            <p className="de-help">La imagen ancha de arriba. Sube una foto tuya (horizontal, 1600 × 500 px o más) o elige una ilustración. Si no eliges nada, se usa la del ambiente.</p>
-            <ImageDrop label="Subir portada" url={t.cover_url} cover busy={uploading === "cover"} onFile={(f) => upload(f, "cover")} onClear={() => set({ cover_url: null })} />
+            <p className="de-help">La imagen ancha de arriba. Sube una foto, un GIF animado o un video corto (se reproduce en bucle y sin sonido), o elige una ilustración. Si no eliges nada, se usa la del ambiente.</p>
+            <ImageDrop label="Subir foto, GIF o video" url={t.cover_url} cover busy={uploading === "cover"} onFile={(f) => upload(f, "cover")} onClear={() => set({ cover_url: null })} />
             <ArtGallery value={t.cover_url} onPick={(url) => set({ cover_url: url })} />
           </div>
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="layers" /> Fondo de la página</h3>
-            <p className="de-help">Una foto tuya o una ilustración detrás de todo. Si no eliges nada, se usa la ilustración del ambiente.</p>
-            <ImageDrop label="Subir imagen de fondo" url={t.bg_url} busy={uploading === "bg"} onFile={(f) => upload(f, "bg")} onClear={() => set({ bg_url: null })} />
+            <p className="de-help">Una foto, GIF o video corto detrás de todo, o una ilustración. Si no eliges nada, se usa la ilustración del ambiente.</p>
+            <ImageDrop label="Subir foto, GIF o video de fondo" url={t.bg_url} busy={uploading === "bg"} onFile={(f) => upload(f, "bg")} onClear={() => set({ bg_url: null })} />
             <ArtGallery value={t.bg_url} onPick={(url) => set({ bg_url: url, overlay: t.bg_url ? t.overlay : 25 })} />
             {t.bg_url && (
               <>
@@ -1251,13 +1287,37 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
             )}
           </div>
 
-          {tplArt > 0 && (
-            <div className="de-sec">
-              <label className="de-check">
-                <input type="checkbox" checked={t.stickers !== false} onChange={(e) => set({ stickers: e.target.checked })} /> Mostrar calcomanías del ambiente alrededor de la portada
-              </label>
+          <div className="de-sec">
+            <h3 className="de-title"><Icon name="image" /> Calcomanías</h3>
+            <p className="de-help">
+              Sube hasta {MAX_MY_STICKERS} imágenes tuyas (PNG, GIF animado o WebP, mejor con fondo transparente) para decorar tu página.
+              {tplArt > 0 && " Si no subes ninguna, se usan las del ambiente."}
+            </p>
+            <div className="my-stickers">
+              {(t.my_stickers ?? []).map((u, i) => (
+                <div className="my-sticker" key={u}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt={`Calcomanía ${i + 1}`} />
+                  <button type="button" aria-label="Quitar calcomanía" onClick={() => set({ my_stickers: (t.my_stickers ?? []).filter((x) => x !== u) })}>
+                    ×
+                  </button>
+                </div>
+              ))}
+              {(t.my_stickers?.length ?? 0) < MAX_MY_STICKERS && (
+                <label className="my-sticker my-sticker-add">
+                  <input type="file" accept="image/png,image/gif,image/webp" disabled={!!uploading} onChange={(e) => e.target.files?.[0] && addSticker(e.target.files[0])} aria-label="Subir calcomanía" />
+                  <Icon name="image" size={18} />
+                  {uploading === "sticker" ? "Subiendo…" : "Subir"}
+                </label>
+              )}
             </div>
-          )}
+            <label className="de-check">
+              <input type="checkbox" checked={t.stickers !== false} onChange={(e) => set({ stickers: e.target.checked })} /> Mostrar calcomanías alrededor de la portada
+            </label>
+            <label className="de-check">
+              <input type="checkbox" checked={!!t.roam} disabled={t.stickers === false} onChange={(e) => set({ roam: e.target.checked })} /> Que se muevan por toda la página
+            </label>
+          </div>
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="palette" /> Color de acento</h3>
