@@ -154,13 +154,19 @@ export default function Panel() {
               <>
                 <h3 className="panel-section-title">Mi página de venta</h3>
                 {/* Números y ganancias solo cuando la página ya está publicada; antes estorban. */}
-                {creatorStatus === "active" && (
-                  <>
-                    <CreatorStats userId={session.userId} />
-                    <CreatorEarnings userId={session.userId} />
-                  </>
-                )}
-                <CreatorStudio userId={session.userId} onStatus={setCreatorStatus} />
+                <CreatorStudio
+                  userId={session.userId}
+                  onStatus={setCreatorStatus}
+                  afterStatus={
+                    creatorStatus === "active" && (
+                      <>
+                        <CreatorStats userId={session.userId} />
+                        <CreatorEarnings userId={session.userId} />
+                        <h3 className="panel-section-title">Editar mi página</h3>
+                      </>
+                    )
+                  }
+                />
 
               </>
             ) : (

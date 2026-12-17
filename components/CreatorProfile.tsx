@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
-import { resolveTheme, type ThemeConfig } from "@/lib/themes";
+import { isVideo, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import StickyCta from "@/components/StickyCta";
+import LoopVideo from "@/components/LoopVideo";
 
 // Maquetación de la página pública de una creadora. La usan la página real
 // (/creador/usuario) y la vista previa del editor, para que se vean idénticas.
@@ -26,7 +27,7 @@ function handle(v: string) {
 }
 
 export default function CreatorProfile({ c, plans, preview = false }: { c: ProfileData; plans: ReactNode; preview?: boolean }) {
-  const { coverUrl } = resolveTheme(c.theme);
+  const { coverUrl, stickers } = resolveTheme(c.theme);
   const socials = [
     c.links.instagram && { k: "instagram", label: "Instagram", href: `https://instagram.com/${handle(c.links.instagram)}` },
     c.links.tiktok && { k: "tiktok", label: "TikTok", href: `https://tiktok.com/@${handle(c.links.tiktok)}` },
@@ -36,19 +37,31 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
 
   return (
     <div className={`cp${preview ? " cp-preview" : ""}`}>
-      <div className="cp-cover" style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}>
-        {!coverUrl && <div className="cp-cover-empty" />}
+      <div className="cp-hero">
+        {isVideo(coverUrl) ? (
+          <div className="cp-cover">
+            <LoopVideo className="cp-cover-vid" src={coverUrl} label={`Portada de ${c.displayName}`} />
+          </div>
+        ) : (
+          <div className="cp-cover" style={{ backgroundImage: `url("${coverUrl}")` }} />
+        )}
+        {stickers.slice(0, 3).map((s, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={i} className={`cp-sticker cp-sticker-${i}`} src={s} alt="" aria-hidden="true" />
+        ))}
       </div>
 
       <div className="cp-body">
         <header className="cp-head">
-          <div className="cp-avatar">
-            {c.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={c.avatarUrl} alt={c.displayName} />
-            ) : (
-              <span>{c.avatarChar}</span>
-            )}
+          <div className="cp-avatar-ring">
+            <div className="cp-avatar">
+              {c.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.avatarUrl} alt={c.displayName} />
+              ) : (
+                <span>{c.avatarChar}</span>
+              )}
+            </div>
           </div>
           <div className="cp-id">
             <h1 className="cp-name">
@@ -98,6 +111,7 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
           </section>
           <aside className="cp-side" id="planes">
             <div className="cp-card cp-plans">
+              <div className="cp-plans-badge">Acceso inmediato</div>
               <h2 className="cp-h cp-h-tg">
                 <Icon name="telegram" size={16} /> Entra a mi Telegram privado
               </h2>
