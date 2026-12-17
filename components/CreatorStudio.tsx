@@ -13,8 +13,8 @@ import { prepareMedia } from "@/lib/optimizeMedia";
 
 // Alta guiada de creadora, en 4 pasos (+ diseño opcional):
 // 1 Tu página · 2 Telegram y precios · 3 Verificación (identidad + acuerdo) · 4 Cobro
-// -> revisión de VYRA -> vende el acceso a su Telegram.
-// La creadora NO sube su contenido a VYRA: solo unas fotos de presentación, sus redes y
+// -> revisión de Enlazo -> vende el acceso a su Telegram.
+// La creadora NO sube su contenido a Enlazo: solo unas fotos de presentación, sus redes y
 // el enlace de su canal o grupo privado, que el bot entrega a quien paga.
 
 type Creator = {
@@ -303,7 +303,7 @@ function StatusCard({ creator, priv, allDone }: { creator: Creator | null; priv:
   if (allDone) {
     return (
       <div className="panel-empty">
-        <b>¡Listo! Tu solicitud está en revisión.</b> VYRA revisa tu identidad y tu página (normalmente
+        <b>¡Listo! Tu solicitud está en revisión.</b> Enlazo revisa tu identidad y tu página (normalmente
         en menos de 24 h). En cuanto te aprueben, tu página se publica y puedes empezar a vender el acceso a tu Telegram.
       </div>
     );
@@ -311,7 +311,7 @@ function StatusCard({ creator, priv, allDone }: { creator: Creator | null; priv:
   if (!creator) {
     return (
       <div className="panel-empty">
-        <b>Arma tu página en 4 pasos cortos</b> (unos 5 minutos). Al terminar, VYRA la revisa y te da tu
+        <b>Arma tu página en 4 pasos cortos</b> (unos 5 minutos). Al terminar, Enlazo la revisa y te da tu
         enlace para ponerlo en tu bio. Tus datos de identidad y de cobro son privados.
       </div>
     );
@@ -533,7 +533,7 @@ function ProfileStep({ userId, creator, plans, guided, onSaved }: { userId: stri
                 <small>Tu página pide confirmar la edad. Cobro con cripto (y tarjeta cuando se active el procesador +18).</small>
               </button>
             </div>
-            {creator?.status === "active" && <p className="ce-help">Para cambiar el tipo de página, pídeselo a VYRA.</p>}
+            {creator?.status === "active" && <p className="ce-help">Para cambiar el tipo de página, pídeselo a Enlazo.</p>}
           </div>
 
           <div className="de-sec">
@@ -714,7 +714,7 @@ function TelegramPriceStep({
           {valid ? (
             <>
               Recibes <b>${net.toFixed(2)} USD</b> por cada pago
-              <span> · comisión de VYRA {Math.round(commission * 100)}% (${(v - net).toFixed(2)})</span>
+              <span> · comisión de Enlazo {Math.round(commission * 100)}% (${(v - net).toFixed(2)})</span>
             </>
           ) : (
             <span className="warn-txt">El precio va de $3 a $500 USD</span>
@@ -829,7 +829,7 @@ function PlanRow({ plan, commission, onSave }: { plan: Plan; commission: number;
           return (
             <>
               Recibes <b>${net.toFixed(2)} USD</b> por cada pago {per}
-              <span> · comisión de VYRA {Math.round(Number(commission) * 100)}% (${(v - net).toFixed(2)})</span>
+              <span> · comisión de Enlazo {Math.round(Number(commission) * 100)}% (${(v - net).toFixed(2)})</span>
             </>
           );
         })()}
@@ -901,7 +901,7 @@ function IdentityStep({ userId, creatorId, priv, commission, guided, onSaved }: 
         agreement_accepted_at: priv?.agreement_accepted_at ?? new Date().toISOString(),
       });
       if (error) throw error;
-      setMsg({ ok: true, text: "Enviado. VYRA revisará tus documentos." });
+      setMsg({ ok: true, text: "Enviado. Enlazo revisará tus documentos." });
       onSaved();
     } catch (err) {
       setMsg({ ok: false, text: errText(err, "No se pudo enviar.") });
@@ -913,8 +913,8 @@ function IdentityStep({ userId, creatorId, priv, commission, guided, onSaved }: 
   return (
     <form className="creator-editor" onSubmit={save}>
       <p className="ce-intro">
-        Para pagarte, VYRA necesita confirmar quién eres y que eres mayor de edad. Estos datos son{" "}
-        <b>privados</b>: solo los ve el equipo de VYRA y nunca aparecen en tu página.
+        Para pagarte, Enlazo necesita confirmar quién eres y que eres mayor de edad. Estos datos son{" "}
+        <b>privados</b>: solo los ve el equipo de Enlazo y nunca aparecen en tu página.
       </p>
       {approved && <div className="auth-msg ce-ok">Identidad verificada.</div>}
       {priv?.kyc_status === "rejected" && <div className="auth-msg">Rechazada: {priv.kyc_note ?? "revisa tus documentos"}.</div>}
@@ -937,12 +937,12 @@ function IdentityStep({ userId, creatorId, priv, commission, guided, onSaved }: 
 
       <div className="legal-doc" style={{ fontSize: 13, marginTop: 18 }}>
         <p>
-          <b>Resumen del acuerdo con VYRA</b> (texto completo en{" "}
+          <b>Resumen del acuerdo con Enlazo</b> (texto completo en{" "}
           <Link href="/legal/creadoras" target="_blank">Acuerdo de creadoras</Link>):
         </p>
         <ul>
-          <li>Tú fijas tus precios. Por cada cobro, VYRA se queda con el <b>{pct}%</b> y tú con el <b>{100 - pct}%</b>.</li>
-          <li>VYRA cobra a tus compradores, les da acceso a tu Telegram con el bot y te deposita lo tuyo.</li>
+          <li>Tú fijas tus precios. Por cada cobro, Enlazo se queda con el <b>{pct}%</b> y tú con el <b>{100 - pct}%</b>.</li>
+          <li>Enlazo cobra a tus compradores, les da acceso a tu Telegram con el bot y te deposita lo tuyo.</li>
           <li>Eres mayor de edad y las fotos de tu página son tuyas (o tienes permiso), con el consentimiento de quien aparezca.</li>
           <li>Lo que publiques en tu Telegram es tu responsabilidad y debe respetar las Normas de la comunidad.</li>
           <li>Reembolsos y contracargos se descuentan del saldo. Puedes irte cuando quieras; se te paga lo pendiente.</li>
@@ -1055,13 +1055,13 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
   return (
     <div className="creator-editor">
       <p className="ce-intro">
-        Tus compradores pagan con tarjeta desde cualquier país, en su moneda. De cada cobro VYRA se queda su
+        Tus compradores pagan con tarjeta desde cualquier país, en su moneda. De cada cobro Enlazo se queda su
         comisión y el resto es tuyo. Elige cómo quieres recibirlo:
       </p>
 
       {adult && (
         <p className="ce-help">
-          Tu página es +18: Stripe no acepta ese contenido, así que VYRA recibe los cobros y te paga tu parte
+          Tu página es +18: Stripe no acepta ese contenido, así que Enlazo recibe los cobros y te paga tu parte
           cada semana por transferencia, PayPal o cripto.
         </p>
       )}
@@ -1072,12 +1072,12 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
         </div>
         <p className="ce-help">
           Conectas tu cuenta una sola vez (Stripe te pide tus datos y tu cuenta bancaria) y cada venta te
-          llega sola, sin esperar a que VYRA te pague.
+          llega sola, sin esperar a que Enlazo te pague.
         </p>
         {!st ? (
           <p className="ce-help">Revisando…</p>
         ) : !st.enabled ? (
-          <p className="ce-help">Aún no está activado en VYRA. Mientras, usa la opción de abajo.</p>
+          <p className="ce-help">Aún no está activado en Enlazo. Mientras, usa la opción de abajo.</p>
         ) : st.ready ? (
           <>
             <div className="auth-msg ce-ok">Cuenta de Stripe conectada. Tus ventas se depositan solas.</div>
@@ -1102,7 +1102,7 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
                 {busy ? "Abriendo Stripe…" : st.connected ? "Continuar en Stripe" : "Conectar con Stripe"} <Icon name="arrow" />
               </button>
             </div>
-            <p className="ce-help">¿Tu país no está en la lista? Usa PayPal o cripto abajo y VYRA te paga tu saldo.</p>
+            <p className="ce-help">¿Tu país no está en la lista? Usa PayPal o cripto abajo y Enlazo te paga tu saldo.</p>
           </>
         )}
       </div>
@@ -1110,7 +1110,7 @@ function PayoutStep({ creatorId, adult, priv, onSaved }: { creatorId: string; ad
 
       <form className="payout-option" onSubmit={save}>
         <div className="payout-head">
-          <b>Otra forma de cobro</b> <span className="ce-help">(VYRA te paga tu saldo cada semana)</span>
+          <b>Otra forma de cobro</b> <span className="ce-help">(Enlazo te paga tu saldo cada semana)</span>
         </div>
         <label className="ce-label">Método</label>
         <select className="auth-input" value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -1167,8 +1167,8 @@ function ImageDrop({ label, url, cover, busy, onFile, onClear }: { label: string
 function ArtGallery({ value, onPick }: { value: string | null | undefined; onPick: (url: string) => void }) {
   return (
     <details className="art-more" open={ART_GALLERY.some((a) => a.url === value)}>
-      <summary>O elige una ilustración de VYRA</summary>
-      <div className="art-grid" role="group" aria-label="Ilustraciones de VYRA">
+      <summary>O elige una ilustración de Enlazo</summary>
+      <div className="art-grid" role="group" aria-label="Ilustraciones de Enlazo">
         {ART_GALLERY.map((a) => (
           <button key={a.key} type="button" className={`art-pick${value === a.url ? " on" : ""}`} onClick={() => onPick(a.url)} aria-pressed={value === a.url}>
             <i style={{ backgroundImage: `url("${a.url}")` }} />

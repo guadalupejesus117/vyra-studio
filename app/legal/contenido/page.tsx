@@ -1,14 +1,14 @@
 import LegalPage from "@/components/LegalPage";
 
-export const metadata = { title: "Normas de la comunidad — VYRA STUDIO" };
+export const metadata = { title: "Normas de la comunidad — Enlazo Studio" };
 
 export default function Page() {
   return (
     <LegalPage title="Normas de la comunidad y derechos de autor">
-      <h3>Qué se publica en VYRA</h3>
+      <h3>Qué se publica en Enlazo</h3>
       <p>
-        En VYRA la creadora solo publica su página de venta: unas fotos de presentación, sus redes, una
-        descripción y sus precios. VYRA no aloja el contenido que vende: ese vive en el canal o grupo de
+        En Enlazo la creadora solo publica su página de venta: unas fotos de presentación, sus redes, una
+        descripción y sus precios. Enlazo no aloja el contenido que vende: ese vive en el canal o grupo de
         Telegram de la creadora, que es responsable de él y debe cumplir estas mismas normas. Las fotos de la
         página deben ser propias o con permiso para usarlas, y nunca con desnudos.
       </p>
@@ -24,7 +24,7 @@ export default function Page() {
           <p>
             Sus páginas piden confirmar la edad antes de entrar y se cobran con procesadores que aceptan ese
             contenido (nunca con Stripe).
-            Cada creador debe entregar a VYRA identificación oficial vigente de sí mismo y de toda persona que
+            Cada creador debe entregar a Enlazo identificación oficial vigente de sí mismo y de toda persona que
             aparezca en su contenido explícito, junto con su consentimiento firmado, antes de publicar.
           </p>
       </>

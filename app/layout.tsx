@@ -5,10 +5,10 @@ import "./vyra-pro.css";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "VYRA STUDIO — Vende el acceso a tu Telegram privado",
+  title: "Enlazo Studio — Vende el acceso a tu Telegram privado",
   description:
-    "VYRA STUDIO — vende el acceso a tu Telegram privado con bots que meten a quien paga y sacan a quien no renueva. Además: administración de Telegram y edición de video.",
-  icons: { icon: "/vyra-mark.svg", apple: "/apple-icon.png" },
+    "Enlazo Studio — vende el acceso a tu Telegram privado con bots que meten a quien paga y sacan a quien no renueva. Además: administración de Telegram y edición de video.",
+  icons: { icon: "/enlazo-mark.svg", apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = {
@@ -30,14 +30,14 @@ export default function RootLayout({
           crossOrigin=""
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,300;125,800&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap"
           rel="stylesheet"
         />
       </head>
       <body>
         {children}
         <footer className="legal-bar">
-          <span>© 2026 VYRA STUDIO · Venta de acceso a Telegram y servicios para creadores</span>
+          <span>© 2026 Enlazo Studio · Venta de acceso a Telegram y servicios para creadores</span>
           <Link href="/legal/terminos">Términos</Link>
           <Link href="/legal/privacidad">Privacidad</Link>
           <Link href="/legal/reembolsos">Reembolsos</Link>

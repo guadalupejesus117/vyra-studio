@@ -5,7 +5,7 @@ import Icon from "@/components/Icon";
 import LoopVideo from "@/components/LoopVideo";
 import { clip, img } from "@/lib/media";
 
-// "Demostraciones": muestras interactivas de lo que hace el estudio de VYRA, hechas con
+// "Demostraciones": muestras interactivas de lo que hace el estudio de Enlazo, hechas con
 // fotos y videos de stock con licencia libre (lib/media.ts). Los trabajos reales los sube
 // el dueño desde /admin (Portafolio) y aparecen abajo automáticamente.
 

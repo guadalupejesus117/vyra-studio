@@ -13,7 +13,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const ex = getExample((await params).slug);
-  return { title: ex ? `Página de ejemplo: ${ex.label} — VYRA` : "VYRA STUDIO", robots: { index: false } };
+  return { title: ex ? `Página de ejemplo: ${ex.label} — Enlazo` : "Enlazo Studio", robots: { index: false } };
 }
 
 export default async function ExamplePage({ params }: { params: Promise<{ slug: string }> }) {

@@ -81,7 +81,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
     setServiceId("");
     setDetails("");
     setContact("");
-    setMsg({ ok: true, text: "¡Solicitud enviada! El equipo de VYRA te responderá aquí." });
+    setMsg({ ok: true, text: "¡Solicitud enviada! El equipo de Enlazo te responderá aquí." });
     load();
   }
 
@@ -142,7 +142,7 @@ export default function ServiceRequests({ userId }: { userId: string }) {
                 <div className="sub-meta">
                   {new Date(r.created_at).toLocaleDateString("es-MX")}
                   {r.quoted_price_usd !== null && ` · Cotización: $${r.quoted_price_usd} USD`}
-                  {r.admin_note && ` · VYRA: ${r.admin_note}`}
+                  {r.admin_note && ` · Enlazo: ${r.admin_note}`}
                 </div>
               </div>
               <span className={`sub-badge ${r.status === "canceled" ? "off" : "ok"}`}>

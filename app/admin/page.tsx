@@ -15,7 +15,7 @@ import {
   type Service,
 } from "@/lib/services";
 
-// Panel de administración de VYRA. La pantalla se oculta a quien no es admin,
+// Panel de administración de Enlazo. La pantalla se oculta a quien no es admin,
 // pero la protección real está en la base de datos (RLS con is_admin()).
 
 type Tab = "resumen" | "creadores" | "solicitudes" | "servicios" | "usuarios" | "ventas" | "payouts" | "portafolio";
@@ -178,7 +178,7 @@ export default function AdminPage() {
           <div className="section-kicker">ADMIN</div>
           <h2 className="inner-title">Acceso restringido</h2>
           <p className="hero-lead">
-            Esta sección es solo para el equipo de VYRA.{" "}
+            Esta sección es solo para el equipo de Enlazo.{" "}
             {session.userId ? (
               <Link className="under-link" href="/panel">
                 Volver a mi panel <Icon name="arrow" />
@@ -221,7 +221,7 @@ export default function AdminPage() {
       <main className="section-wrap inner-wrap">
         <div className="section-kicker">ADMIN</div>
         <h2 className="inner-title">
-          Panel de <span className="gradient-text">VYRA</span>
+          Panel de <span className="gradient-text">Enlazo</span>
         </h2>
 
         <div className="admin-tabs">
@@ -248,7 +248,7 @@ export default function AdminPage() {
               <Stat n={pendingCreators.length} label="Creadores por aprobar" />
               <Stat n={activeSubs.length} label="Suscripciones activas" />
               <Stat n={`$${revenue.toFixed(2)}`} label="Ventas cobradas" />
-              <Stat n={`$${commission.toFixed(2)}`} label="Comisión VYRA" />
+              <Stat n={`$${commission.toFixed(2)}`} label="Comisión Enlazo" />
               <Stat n={`$${owed.toFixed(2)}`} label="Por pagar a creadores" />
               <Stat n={openRequests.length} label="Solicitudes abiertas" />
             </div>
@@ -519,7 +519,7 @@ export default function AdminPage() {
         {loaded && tab === "payouts" && (
           <div className="admin-scroll">
             <p className="ce-intro">
-              Saldo = ventas cobradas − comisión de VYRA − lo ya pagado. Las creadoras con Stripe
+              Saldo = ventas cobradas − comisión de Enlazo − lo ya pagado. Las creadoras con Stripe
               conectado reciben lo suyo solas (cuenta como pagado). A las demás envíales su saldo por
               PayPal, transferencia o cripto y regístralo aquí.
             </p>

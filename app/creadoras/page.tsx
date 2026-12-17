@@ -5,7 +5,7 @@ import LazyScene from "@/components/LazyScene";
 import Showcase from "@/components/Showcase";
 import Icon from "@/components/Icon";
 
-export const metadata = { title: "Vende el acceso a tu Telegram con VYRA" };
+export const metadata = { title: "Vende el acceso a tu Telegram con Enlazo" };
 
 export default function Creadoras() {
   return (
@@ -13,7 +13,7 @@ export default function Creadoras() {
       <SiteHeader />
       <main className="section-wrap inner-wrap creadoras-main">
         <LazyScene colors={["#ff70bc", "#ffc1e1"]} className="creadoras-scene" />
-        <div className="section-kicker">VENDE TU TELEGRAM · VYRA</div>
+        <div className="section-kicker">VENDE TU TELEGRAM · Enlazo</div>
         <h2 className="inner-title">
           Vende el acceso a tu <span className="gradient-text">Telegram privado</span>
         </h2>
@@ -35,13 +35,13 @@ export default function Creadoras() {
           <div><b>1</b><p>Arma tu página: foto, unas fotos de presentación, tus redes y una descripción. La ves en vivo.</p></div>
           <div><b>2</b><p>Conecta tu Telegram y pon tus precios: mensual, trimestral, VIP… tú decides.</p></div>
           <div><b>3</b><p>Verifica tu identidad y elige cómo te pagamos (Stripe, PayPal o cripto). Es privado.</p></div>
-          <div><b>4</b><p>VYRA te aprueba y compartes tu enlace. Cada comprador entra a tu Telegram al instante.</p></div>
+          <div><b>4</b><p>Enlazo te aprueba y compartes tu enlace. Cada comprador entra a tu Telegram al instante.</p></div>
         </div>
 
         <h3 className="panel-section-title">¿Cuánto puedes ganar?</h3>
         <EarningsCalc />
 
-        <h3 className="panel-section-title">Qué hace VYRA por ti</h3>
+        <h3 className="panel-section-title">Qué hace Enlazo por ti</h3>
         <div className="sub-list">
           <div className="sub-row"><div className="sub-main"><div className="sub-name">Cobro automático cada mes</div><div className="sub-meta">Tarjeta o cripto, en la moneda de cada comprador. Renovaciones y cancelaciones solas.</div></div></div>
           <div className="sub-row"><div className="sub-main"><div className="sub-name">Bot que cuida tu Telegram</div><div className="sub-meta">Invitación personal de un solo uso para cada comprador; sale solo cuando deja de pagar.</div></div></div>

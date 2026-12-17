@@ -4,7 +4,7 @@ import { face, img } from "@/lib/media";
 // Páginas de EJEMPLO para que las creadoras vean cómo quedaría la suya.
 // No son personas reales: se muestran siempre con la etiqueta "Ejemplo",
 // sin suscriptores, sin verificación y sin botón de pago. Las fotos son de
-// Unsplash (licencia libre) y no corresponden a clientes de VYRA.
+// Unsplash (licencia libre) y no corresponden a clientes de Enlazo.
 
 export type Example = {
   slug: string;
