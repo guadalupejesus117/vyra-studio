@@ -10,7 +10,7 @@ export function telegramEnabled() {
 export async function tg<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("Falta TELEGRAM_BOT_TOKEN.");
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+  const res = await fetch(`${process.env.TELEGRAM_API_BASE || "https://api.telegram.org"}/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -39,3 +39,49 @@ export async function removeMember(chatId: string, userId: string) {
   await tg("banChatMember", { chat_id: chatId, user_id: Number(userId) });
   await tg("unbanChatMember", { chat_id: chatId, user_id: Number(userId), only_if_banned: true });
 }
+
+/** El bot (id numérico sale del token "123456:ABC…"). */
+export function botId() {
+  return Number((process.env.TELEGRAM_BOT_TOKEN ?? "").split(":")[0]) || 0;
+}
+
+let cachedUsername: string | null = null;
+export async function botUsername() {
+  if (cachedUsername) return cachedUsername;
+  const me = await tg<{ username: string }>("getMe", {});
+  cachedUsername = me.username;
+  return cachedUsername;
+}
+
+type BotMember = {
+  status: string;
+  can_invite_users?: boolean;
+  can_restrict_members?: boolean;
+};
+
+/** ¿El bot es admin del canal con permiso para invitar y sacar gente? */
+export async function botRights(chatId: string) {
+  const m = await tg<BotMember>("getChatMember", { chat_id: chatId, user_id: botId() });
+  const admin = m.status === "administrator" || m.status === "creator";
+  return {
+    admin,
+    canInvite: admin && m.can_invite_users !== false,
+    canRemove: admin && m.can_restrict_members !== false,
+  };
+}
+
+export async function chatTitle(chatId: string) {
+  const c = await tg<{ title?: string }>("getChat", { chat_id: chatId });
+  return c.title ?? null;
+}
+
+export const LINK_CODE_RE = /\bVYRA-([A-Z0-9]{6})\b/i;
+
+export function newLinkCode() {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return "VYRA-" + Array.from(bytes, (b) => abc[b % abc.length]).join("");
+}
+
+/** Updates que el webhook necesita recibir (entradas al canal y el código de vinculación). */
+export const ALLOWED_UPDATES = ["chat_member", "channel_post", "message"];

@@ -1,6 +1,6 @@
 import { publicOrigin } from "@/lib/server/admin";
 import { errorResponse, HttpError, requireAdmin } from "@/lib/server/auth";
-import { tg } from "@/lib/server/telegram";
+import { ALLOWED_UPDATES, tg } from "@/lib/server/telegram";
 
 // Conecta el bot: registra el webhook de Telegram con nuestra URL.
 export async function POST(req: Request) {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     await tg("setWebhook", {
       url: `${publicOrigin(req)}/api/telegram/webhook`,
       secret_token: secret,
-      allowed_updates: ["chat_member"],
+      allowed_updates: ALLOWED_UPDATES,
     });
     return Response.json({ ok: true, bot: me.username });
   } catch (err) {
