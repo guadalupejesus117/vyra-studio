@@ -21,10 +21,10 @@ export default function SiteHeader() {
 
   return (
     <header className="site-header">
-      <Link className="brand" href="/" aria-label="VYRA STUDIO inicio">
+      <Link className="brand" href="/" aria-label="Enlazo Studio inicio">
         <BrandMark />
         <span>
-          VYRA <b>STUDIO</b>
+          <span className="wordmark">enlazo <b>Studio</b></span>
         </span>
       </Link>
       <nav

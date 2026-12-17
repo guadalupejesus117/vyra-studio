@@ -16,7 +16,7 @@ type Payout = { id: string; amount_usd: number; method: string | null; reference
 
 const usd = (n: number) => `$${Number(n).toFixed(2)}`;
 
-// Ganancias del creador: ventas, comisión de VYRA, neto, pagado y saldo.
+// Ganancias del creador: ventas, comisión de Enlazo, neto, pagado y saldo.
 export default function CreatorEarnings({ userId }: { userId: string }) {
   const [b, setB] = useState<Balance | null>(null);
   const [payouts, setPayouts] = useState<Payout[]>([]);
@@ -44,7 +44,7 @@ export default function CreatorEarnings({ userId }: { userId: string }) {
       <div className="stat-grid">
         <div className="stat-card"><b>{b.sales_count}</b><small>Cobros aprobados</small></div>
         <div className="stat-card"><b>{usd(b.gross_usd)}</b><small>Ventas brutas</small></div>
-        <div className="stat-card"><b>{usd(b.commission_usd)}</b><small>Comisión VYRA</small></div>
+        <div className="stat-card"><b>{usd(b.commission_usd)}</b><small>Comisión Enlazo</small></div>
         <div className="stat-card"><b>{usd(b.net_usd)}</b><small>Tu parte</small></div>
         <div className="stat-card"><b>{usd(b.paid_out_usd)}</b><small>Ya pagado</small></div>
         <div className="stat-card"><b>{usd(b.balance_usd)}</b><small>Saldo por cobrar</small></div>

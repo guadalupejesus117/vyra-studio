@@ -1,4 +1,4 @@
-// Genera los fondos ilustrados de VYRA (public/fondos/*.webp) y las
+// Genera los fondos ilustrados de Enlazo (public/fondos/*.webp) y las
 // calcomanías (public/stickers/*.svg). Todo el arte es original y se dibuja
 // aquí mismo con formas simples: no usa personajes, marcas ni imágenes de terceros.
 //

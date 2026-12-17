@@ -1,6 +1,6 @@
 import LegalPage from "@/components/LegalPage";
 
-export const metadata = { title: "Aviso de privacidad — VYRA STUDIO" };
+export const metadata = { title: "Aviso de privacidad — Enlazo Studio" };
 
 export default function Page() {
   return (

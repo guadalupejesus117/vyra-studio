@@ -3,7 +3,7 @@ import SiteHeader from "@/components/SiteHeader";
 import { getCreators } from "@/lib/data";
 import { isSupabaseReady } from "@/lib/supabaseClient";
 
-export const metadata = { title: "Explorar creadores — VYRA STUDIO" };
+export const metadata = { title: "Explorar creadores — Enlazo Studio" };
 export const dynamic = "force-dynamic";
 
 export default async function Explorar() {

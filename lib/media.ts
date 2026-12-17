@@ -1,7 +1,7 @@
 // Fotos y videos reales con licencia libre para uso comercial.
 // - Fotos: Unsplash (https://unsplash.com/license). Se sirven desde su CDN, como Unsplash recomienda.
 // - Videos: Pexels (https://www.pexels.com/license/). Se sirven desde su CDN.
-// No son clientes ni creadoras de VYRA: se usan solo como ambientación y demostración.
+// No son clientes ni creadoras de Enlazo: se usan solo como ambientación y demostración.
 // Cada entrada guarda la página original para poder dar crédito o reemplazarla.
 
 type Photo = { id: string; page: string };

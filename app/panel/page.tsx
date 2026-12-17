@@ -181,7 +181,7 @@ export default function Panel() {
               )
             )}
 
-            <h3 className="panel-section-title" id="servicios">Servicios de VYRA</h3>
+            <h3 className="panel-section-title" id="servicios">Servicios de Enlazo</h3>
             <p className="ce-intro">
               Bots y administración de Telegram, difuminado de rostros, recortes y edición de video. Elige el
               servicio, cuéntanos qué necesitas y te respondemos aquí con fecha y precio.{" "}

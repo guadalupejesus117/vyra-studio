@@ -17,8 +17,8 @@ const CAPTIONS = [
 
 const FAQ = [
   {
-    q: "¿Tengo que subir mi contenido a VYRA?",
-    a: "No. En VYRA solo subes unas cuantas fotos para presentarte y vender tu acceso. Tu contenido se queda en tu propio Telegram; nosotros nunca lo guardamos ni lo publicamos.",
+    q: "¿Tengo que subir mi contenido a Enlazo?",
+    a: "No. En Enlazo solo subes unas cuantas fotos para presentarte y vender tu acceso. Tu contenido se queda en tu propio Telegram; nosotros nunca lo guardamos ni lo publicamos.",
   },
   {
     q: "¿Cómo entra la gente a mi Telegram?",
@@ -29,8 +29,8 @@ const FAQ = [
     a: "Cuando su suscripción vence y no se renueva, el bot lo saca de tu canal o grupo automáticamente. Tú no tienes que revisar nada.",
   },
   {
-    q: "¿Puedo contratar solo los bots o la edición, sin vender en VYRA?",
-    a: "Sí. Los servicios (bots y administración de Telegram, edición de video) se contratan por separado, seas creadora en VYRA o no.",
+    q: "¿Puedo contratar solo los bots o la edición, sin vender en Enlazo?",
+    a: "Sí. Los servicios (bots y administración de Telegram, edición de video) se contratan por separado, seas creadora en Enlazo o no.",
   },
   {
     q: "¿Cómo me pagan?",
@@ -38,7 +38,7 @@ const FAQ = [
   },
   {
     q: "¿Quién ve mis documentos de identidad?",
-    a: "Solo el equipo de VYRA, para verificar que eres mayor de edad y dueña de tu cuenta. Se guardan en un archivo privado y nunca se publican.",
+    a: "Solo el equipo de Enlazo, para verificar que eres mayor de edad y dueña de tu cuenta. Se guardan en un archivo privado y nunca se publican.",
   },
 ];
 
@@ -54,10 +54,10 @@ function Header() {
   return (
     <header className="v-header">
       <div className="v-header-in">
-        <a className="brand" href="#inicio" aria-label="VYRA STUDIO inicio">
+        <a className="brand" href="#inicio" aria-label="Enlazo Studio inicio">
           <BrandMark animated />
           <span>
-            VYRA <b>STUDIO</b>
+            <span className="wordmark">enlazo <b>Studio</b></span>
           </span>
         </a>
         <nav className={`v-nav${open ? " open" : ""}`} aria-label="Navegación principal" onClick={() => setOpen(false)}>
@@ -148,7 +148,7 @@ export default function Home() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={face("fit1", 120)} alt="" />
                 <div>
-                  <b>Tu página en VYRA</b>
+                  <b>Tu página en Enlazo</b>
                   <small>/creador/tu-nombre</small>
                 </div>
               </div>
@@ -184,7 +184,7 @@ export default function Home() {
                 <i />
                 <i />
                 <i />
-                <span>vyra · /ejemplo/fitness</span>
+                <span>enlazo · /ejemplo/fitness</span>
               </div>
               <div className="v-browser-body">
                 <div className="v-pd-cover" style={{ backgroundImage: `url(${img("fitCover", 900, 300)})` }} />
@@ -250,13 +250,13 @@ export default function Home() {
           <div className="v-feature-media v-social">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="v-social-photo" src={img("socialFeed", 1000, 760)} alt="Persona revisando su teléfono" loading="lazy" />
-            <div className="v-tg" aria-label="Ejemplo del registro del bot de VYRA en un canal de Telegram">
+            <div className="v-tg" aria-label="Ejemplo del registro del bot de Enlazo en un canal de Telegram">
               <div className="v-cal-head">
                 <b className="v-tg-title">
                   <span className="v-tg-ava">
                     <Icon name="telegram" size={15} />
                   </span>
-                  Bot de VYRA · tu canal privado
+                  Bot de Enlazo · tu canal privado
                 </b>
                 <span className="v-tag">Ejemplo</span>
               </div>
@@ -343,7 +343,7 @@ export default function Home() {
             </h2>
             <p className="v-text">
               Nos mandas tus videos como salen del celular y te los regresamos listos. Para creadoras de
-              VYRA y para cualquier persona o marca que lo necesite.
+              Enlazo y para cualquier persona o marca que lo necesite.
             </p>
             <ul className="v-list">
               <li>
@@ -377,7 +377,7 @@ export default function Home() {
               </h2>
             </div>
             <p className="v-text">
-              No necesitas vender en VYRA para contratarnos. Si ya tienes tu canal o tus videos, te ayudamos
+              No necesitas vender en Enlazo para contratarnos. Si ya tienes tu canal o tus videos, te ayudamos
               con lo que te falte.
             </p>
           </div>
@@ -520,7 +520,7 @@ export default function Home() {
         <a className="brand" href="#inicio">
           <BrandMark />
           <span>
-            VYRA <b>STUDIO</b>
+            <span className="wordmark">enlazo <b>Studio</b></span>
           </span>
         </a>
         <nav>
@@ -532,7 +532,7 @@ export default function Home() {
         <p className="v-credits">
           Fotos de <a href="https://unsplash.com/license" target="_blank" rel="noreferrer">Unsplash</a> y videos de{" "}
           <a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a> con licencia libre. Las personas que aparecen
-          no son clientes de VYRA.
+          no son clientes de Enlazo.
         </p>
       </footer>
     </div>

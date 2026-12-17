@@ -140,7 +140,7 @@ export default function Login() {
         {mode === "up" && (
           <p className="ce-hint" style={{ maxWidth: 420 }}>
             Al registrarte aceptas los términos de
-            VYRA STUDIO.
+            Enlazo Studio.
           </p>
         )}
         <div className="auth-switch">

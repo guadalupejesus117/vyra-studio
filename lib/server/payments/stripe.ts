@@ -5,7 +5,7 @@ import type { BillingEvent, PaymentProvider } from "./types";
 // Stripe Checkout (página de pago alojada por Stripe) en modo suscripción.
 // - Moneda local del comprador: activar "Adaptive Pricing" en el Dashboard de Stripe.
 // - Si la creadora conectó su cuenta (Stripe Connect), el cobro se reparte solo:
-//   VYRA se queda application_fee_percent y el resto va a la creadora.
+//   Enlazo se queda application_fee_percent y el resto va a la creadora.
 // Variables: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
 
 type Obj = Record<string, unknown>;

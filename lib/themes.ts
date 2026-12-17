@@ -1,6 +1,6 @@
 // Diseño de la página pública de cada creadora.
 // Lo principal son sus propias imágenes (portada y fondo). Si no sube ninguna,
-// cada ambiente trae su propia ilustración (public/fondos, arte original de VYRA
+// cada ambiente trae su propia ilustración (public/fondos, arte original de Enlazo
 // generado con scripts/fondos/generar.mjs) y calcomanías kawaii originales.
 // Nada de personajes ni marcas de terceros.
 

@@ -99,7 +99,7 @@ export async function grantAccess(sub: { id: string; user_id: string; creator_id
   let invite: string | null = null;
   if (telegramEnabled() && creator?.telegram_chat_id) {
     try {
-      invite = await createSingleUseInvite(creator.telegram_chat_id, `VYRA ${sub.id.slice(0, 8)}`);
+      invite = await createSingleUseInvite(creator.telegram_chat_id, `Enlazo ${sub.id.slice(0, 8)}`);
     } catch (e) {
       console.error("No se pudo crear la invitación de Telegram", e);
     }

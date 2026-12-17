@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Escena 3D de la portada: "gotas" de metal líquido en los colores de VYRA.
+// Escena 3D de la portada: "gotas" de metal líquido en los colores de Enlazo.
 // Está hecha con un solo shader WebGL (≈4 KB, sin librerías ni modelos que descargar).
 // Reglas de rendimiento:
 //  - No se carga en teléfonos con poca memoria / pocos núcleos, con "ahorro de datos"

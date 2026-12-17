@@ -5,7 +5,7 @@ import { ALL_ACCESS_NAME, getServices, priceLabel, unitLabel, type Area } from "
 import { clip, img } from "@/lib/media";
 import Icon from "@/components/Icon";
 
-export const metadata = { title: "Servicios y precios — VYRA STUDIO" };
+export const metadata = { title: "Servicios y precios — Enlazo Studio" };
 
 const PEDIR = "/login?next=/panel%23servicios";
 export const dynamic = "force-dynamic";
@@ -50,8 +50,8 @@ const AREAS: {
         Tu página <em>de venta</em>
       </>
     ),
-    text: "Dos formas de tener tu página. Vender con VYRA no tiene mensualidad: solo pagas una comisión cuando vendes, y el bot cuida tu Telegram. Si solo quieres tu página con tus fotos y redes, sin cobros, es la básica de $5 al mes.",
-    includes: ["Vender con VYRA: sin mensualidad, comisión por venta", "Cobro automático y bot de Telegram", "Básica: $5 al mes, fotos, redes y enlaces", "Panel para armarla tú misma"],
+    text: "Dos formas de tener tu página. Vender con Enlazo no tiene mensualidad: solo pagas una comisión cuando vendes, y el bot cuida tu Telegram. Si solo quieres tu página con tus fotos y redes, sin cobros, es la básica de $5 al mes.",
+    includes: ["Vender con Enlazo: sin mensualidad, comisión por venta", "Cobro automático y bot de Telegram", "Básica: $5 al mes, fotos, redes y enlaces", "Panel para armarla tú misma"],
     media: { kind: "img", src: img("heroTelefono", 1000, 750), alt: "Creadora grabándose con su teléfono" },
   },
 ];
@@ -71,7 +71,7 @@ export default async function Servicios() {
               Bots de Telegram y edición, <em>para quien los necesite</em>.
             </h1>
             <p className="v-lead">
-              No tienes que vender en VYRA para contratarnos. Crea tu cuenta gratis, elige el servicio y te
+              No tienes que vender en Enlazo para contratarnos. Crea tu cuenta gratis, elige el servicio y te
               respondemos con fecha y precio desde tu panel.
             </p>
             <div className="v-actions">

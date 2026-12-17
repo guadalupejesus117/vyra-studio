@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
   const { username } = await params;
   const c = await getCreator(username);
-  if (!c) return { title: "VYRA STUDIO" };
+  if (!c) return { title: "Enlazo Studio" };
   return {
-    title: `${c.displayName} (@${c.username}) — VYRA`,
-    description: c.bio || `Suscríbete a ${c.displayName} en VYRA.`,
+    title: `${c.displayName} (@${c.username}) — Enlazo`,
+    description: c.bio || `Suscríbete a ${c.displayName} en Enlazo.`,
     robots: c.contentType === "adult" ? { index: false } : undefined,
     openGraph: { images: c.avatarUrl ? [c.avatarUrl] : [] },
   };

@@ -1,8 +1,12 @@
 import { useId } from "react";
 
-// Logo de VYRA: cámara en degradado morado-rosa, la V en el lente y una corona
-// dorada encima. `animated` (portada): la corona cae con un rebote corto y el
-// lente tiene un brillo que pasa despacio. Respeta prefers-reduced-motion.
+// Logo de Enlazo Studio: dos eslabones de cadena (un link). El primero toma el
+// color del texto y el segundo va en el rosa de la marca; el hueco donde se
+// cruzan se recorta con una máscara, así funciona sobre cualquier fondo.
+// `animated` (portada): el eslabón rosa entra y se engancha con un rebote corto.
+// Respeta prefers-reduced-motion.
+const LINK = { x: -26, y: -13, width: 52, height: 26, rx: 13 };
+
 export default function BrandMark({ size = 36, animated = false, className = "" }: { size?: number; animated?: boolean; className?: string }) {
   const id = useId().replace(/:/g, "");
   return (
@@ -10,40 +14,29 @@ export default function BrandMark({ size = 36, animated = false, className = "" 
       className={`brand-mark${animated ? " is-animated" : ""}${className ? ` ${className}` : ""}`}
       width={size}
       height={size}
-      viewBox="0 0 64 64"
+      viewBox="0 0 100 100"
       role="img"
-      aria-label="VYRA"
+      aria-label="Enlazo Studio"
       focusable="false"
     >
       <defs>
-        <linearGradient id={`b${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7c4dff" />
-          <stop offset="1" stopColor="#e0459b" />
-        </linearGradient>
-        <linearGradient id={`o${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe08a" />
-          <stop offset="1" stopColor="#f5a524" />
-        </linearGradient>
-        <clipPath id={`l${id}`}>
-          <circle cx="32" cy="38" r="15" />
-        </clipPath>
+        <mask id={`m${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <rect width="100" height="100" fill="#fff" />
+          <g transform="translate(64 36) rotate(-45)">
+            <rect {...LINK} fill="none" stroke="#000" strokeWidth="17" />
+          </g>
+        </mask>
       </defs>
-      <path
-        className="bm-crown"
-        d="M22 19 20 8l6.5 5L32 5l5.5 8L44 8l-2 11Z"
-        fill={`url(#o${id})`}
-        stroke={`url(#o${id})`}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <rect x="3" y="18" width="58" height="40" rx="11" fill={`url(#b${id})`} />
-      <circle cx="32" cy="38" r="15" fill="#140f1f" />
-      <g clipPath={`url(#l${id})`}>
-        <rect className="bm-glint" x="8" y="20" width="9" height="40" fill="#fff" opacity=".14" transform="rotate(25 32 38)" />
+      <g mask={`url(#m${id})`}>
+        <g transform="translate(36 64) rotate(-45)">
+          <rect {...LINK} fill="none" stroke="currentColor" strokeWidth="9" />
+        </g>
       </g>
-      <circle cx="32" cy="38" r="15" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="1.5" />
-      <path d="M24.5 30.5 32 46l7.5-15.5" fill="none" stroke="#fff" strokeWidth="4.6" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx="52" cy="26" r="2.6" fill="#fff" fillOpacity=".85" />
+      <g className="bm-link">
+        <g transform="translate(64 36) rotate(-45)">
+          <rect {...LINK} fill="none" stroke="#ff4f8b" strokeWidth="9" />
+        </g>
+      </g>
     </svg>
   );
 }

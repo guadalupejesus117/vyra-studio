@@ -1,6 +1,6 @@
 import LegalPage from "@/components/LegalPage";
 
-export const metadata = { title: "Reembolsos y cancelaciones — VYRA STUDIO" };
+export const metadata = { title: "Reembolsos y cancelaciones — Enlazo Studio" };
 
 export default function Page() {
   return (

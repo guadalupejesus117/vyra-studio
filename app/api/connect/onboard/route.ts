@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     const user = await requireUser(req);
     const { country } = (await req.json().catch(() => ({}))) as { country?: string };
     const { creator, accountId: existing } = await creatorForUser(user.id);
-    if (creator.content_type === "adult") throw new HttpError(400, "Stripe no acepta contenido +18. VYRA te paga por transferencia, PayPal o cripto.");
+    if (creator.content_type === "adult") throw new HttpError(400, "Stripe no acepta contenido +18. Enlazo te paga por transferencia, PayPal o cripto.");
     let accountId = existing;
     if (!accountId) {
       if (!country || !/^[A-Z]{2}$/.test(country)) throw new HttpError(400, "Elige tu país.");

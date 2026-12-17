@@ -67,7 +67,7 @@ export default function CreatorProfile({ c, plans, preview = false }: { c: Profi
             <h1 className="cp-name">
               {c.displayName}
               {c.isVerified && (
-                <span className="cp-verified" title="Perfil verificado por VYRA">
+                <span className="cp-verified" title="Perfil verificado por Enlazo">
                   <Icon name="check" size={12} />
                 </span>
               )}
