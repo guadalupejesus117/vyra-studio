@@ -417,6 +417,30 @@ alter table public.service_requests add column if not exists updated_at timestam
 -- creator_id es opcional y `contact` guarda cómo localizar al cliente (Telegram, WhatsApp…).
 alter table public.service_requests alter column creator_id drop not null;
 alter table public.service_requests add column if not exists contact text;
+-- La tabla anterior apuntaba creator_id a profiles(id); la app guarda el id de
+-- creators. Con la llave vieja, las solicitudes de una creadora fallaban y el
+-- admin no podía unir solicitudes con creadoras. Se corrige una sola vez.
+do $$ declare r record; begin
+  for r in select conname from pg_constraint
+    where conrelid = 'public.service_requests'::regclass and contype = 'f'
+      and pg_get_constraintdef(oid) like 'FOREIGN KEY (creator_id) REFERENCES profiles%'
+  loop
+    execute format('alter table public.service_requests drop constraint %I', r.conname);
+    update public.service_requests set requested_by = creator_id
+      where requested_by is null and creator_id is not null;
+    update public.service_requests s set creator_id = c.id
+      from public.creators c where c.profile_id = s.creator_id;
+    update public.service_requests s set creator_id = null
+      where creator_id is not null
+        and not exists (select 1 from public.creators c where c.id = s.creator_id);
+  end loop;
+  if not exists (select 1 from pg_constraint
+    where conrelid = 'public.service_requests'::regclass and contype = 'f'
+      and pg_get_constraintdef(oid) like 'FOREIGN KEY (creator_id) REFERENCES creators%') then
+    alter table public.service_requests add constraint service_requests_creator_id_fkey
+      foreign key (creator_id) references public.creators(id) on delete cascade;
+  end if;
+end $$;
 do $$ begin
   update public.service_requests r set requested_by = c.profile_id
     from public.creators c where r.requested_by is null and c.id = r.creator_id;
