@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { authHeader } from "@/lib/access";
 import ThemeFrame from "@/components/ThemeFrame";
 import CreatorProfile, { type ProfileData } from "@/components/CreatorProfile";
-import { ACCENTS, FONTS, TEMPLATES, cleanTheme, resolveTheme, type ThemeConfig } from "@/lib/themes";
+import { ACCENTS, ART_GALLERY, FONTS, TEMPLATES, cleanTheme, resolveTheme, type ThemeConfig } from "@/lib/themes";
 import Icon from "@/components/Icon";
 
 // Alta guiada de creadora, en 4 pasos (+ diseño opcional):
@@ -91,7 +91,7 @@ function Msg({ m }: { m: { ok: boolean; text: string } | null }) {
   return <div className={m.ok ? "auth-msg ce-ok" : "auth-msg"}>{m.text}</div>;
 }
 
-export default function CreatorStudio({ userId, onStatus }: { userId: string; onStatus?: (status: string | null) => void }) {
+export default function CreatorStudio({ userId, onStatus, afterStatus }: { userId: string; onStatus?: (status: string | null) => void; afterStatus?: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [creator, setCreator] = useState<Creator | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -167,6 +167,7 @@ export default function CreatorStudio({ userId, onStatus }: { userId: string; on
   return (
     <div className="studio" ref={topRef}>
       <StatusCard creator={creator} priv={priv} allDone={allDone} />
+      {afterStatus}
 
       {guided ? (
         <div className="wiz-head">
@@ -243,12 +244,27 @@ function StatusCard({ creator, priv, allDone }: { creator: Creator | null; priv:
 
   if (creator?.status === "active") {
     const url = typeof window !== "undefined" ? `${window.location.origin}/creador/${creator.username}` : "";
+    const th = resolveTheme(creator.theme);
     return (
-      <div className="access-box">
-        <div className="access-title"><Icon name="check" /> Tu página está publicada y vendiendo</div>
-        <div className="access-sub">Pon este enlace en tu bio de Instagram, TikTok o X. Quien paga entra solo a tu Telegram.</div>
-        <div className="admin-row-form" style={{ margin: 0 }}>
-          <input className="auth-input" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+      <div className="pg-banner" style={{ "--t-accent": th.accent } as React.CSSProperties}>
+        <div className="pg-banner-cover" style={{ backgroundImage: `url("${th.coverUrl}")` }} />
+        <div className="pg-banner-body">
+          <div className="pg-banner-av">
+            {creator.avatar_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={creator.avatar_url} alt="" />
+            ) : (
+              <span>{(creator.display_name || "?").charAt(0).toUpperCase()}</span>
+            )}
+          </div>
+          <div className="pg-banner-id">
+            <div className="pg-banner-live"><i /> Publicada y vendiendo</div>
+            <div className="pg-banner-name">{creator.display_name}</div>
+            <div className="pg-banner-sub">Pon este enlace en tu bio de Instagram, TikTok o X. Quien paga entra solo a tu Telegram.</div>
+          </div>
+        </div>
+        <div className="pg-banner-actions">
+          <input className="auth-input" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Enlace de tu página" />
           <button
             className="button button-primary"
             type="button"
@@ -1135,17 +1151,35 @@ function ImageDrop({ label, url, cover, busy, onFile, onClear }: { label: string
   );
 }
 
+function ArtGallery({ value, onPick }: { value: string | null | undefined; onPick: (url: string) => void }) {
+  return (
+    <details className="art-more" open={ART_GALLERY.some((a) => a.url === value)}>
+      <summary>O elige una ilustración de VYRA</summary>
+      <div className="art-grid" role="group" aria-label="Ilustraciones de VYRA">
+        {ART_GALLERY.map((a) => (
+          <button key={a.key} type="button" className={`art-pick${value === a.url ? " on" : ""}`} onClick={() => onPick(a.url)} aria-pressed={value === a.url}>
+            <i style={{ backgroundImage: `url("${a.url}")` }} />
+            <span>{a.name}</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string; creator: Creator; plans: Plan[]; onSaved: () => void; onBack?: () => void }) {
   const init = resolveTheme(creator.theme);
   const [t, setT] = useState<ThemeConfig>({
     template: init.tpl.key,
     accent: init.accent,
     font: init.font.key,
-    cover_url: init.coverUrl,
+    cover_url: init.customCover ? init.coverUrl : null,
     bg_url: init.bgUrl,
     overlay: init.overlay,
     blur: init.blur,
+    stickers: creator.theme?.stickers !== false,
   });
+  const tplArt = TEMPLATES.find((x) => x.key === t.template)?.stickers.length ?? 0;
   const [uploading, setUploading] = useState<"cover" | "bg" | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -1180,15 +1214,30 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
       <div className="style-layout">
         <div>
           <div className="de-sec">
+            <h3 className="de-title"><Icon name="grid" /> Ambiente</h3>
+            <p className="de-help">Cada ambiente trae su ilustración, colores y calcomanías. Luego puedes cambiar portada y fondo por tus fotos.</p>
+            <div className="tpl-grid">
+              {TEMPLATES.map((x) => (
+                <button key={x.key} type="button" className={`tpl-chip${t.template === x.key ? " on" : ""}`} onClick={() => set({ template: x.key, accent: x.accent })} aria-pressed={t.template === x.key}>
+                  <i style={{ background: `url("${x.art}") center/cover, ${x.bg}` }} />
+                  <span>{x.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="de-sec">
             <h3 className="de-title"><Icon name="image" /> Portada</h3>
-            <p className="de-help">La imagen ancha de arriba. Recomendado: horizontal, 1600 × 500 px o más.</p>
+            <p className="de-help">La imagen ancha de arriba. Sube una foto tuya (horizontal, 1600 × 500 px o más) o elige una ilustración. Si no eliges nada, se usa la del ambiente.</p>
             <ImageDrop label="Subir portada" url={t.cover_url} cover busy={uploading === "cover"} onFile={(f) => upload(f, "cover")} onClear={() => set({ cover_url: null })} />
+            <ArtGallery value={t.cover_url} onPick={(url) => set({ cover_url: url })} />
           </div>
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="layers" /> Fondo de la página</h3>
-            <p className="de-help">Una foto tuya detrás de todo. Si no subes una, se usa el ambiente que elijas abajo.</p>
+            <p className="de-help">Una foto tuya o una ilustración detrás de todo. Si no eliges nada, se usa la ilustración del ambiente.</p>
             <ImageDrop label="Subir imagen de fondo" url={t.bg_url} busy={uploading === "bg"} onFile={(f) => upload(f, "bg")} onClear={() => set({ bg_url: null })} />
+            <ArtGallery value={t.bg_url} onPick={(url) => set({ bg_url: url, overlay: t.bg_url ? t.overlay : 25 })} />
             {t.bg_url && (
               <>
                 <div className="de-row">
@@ -1202,17 +1251,13 @@ function StyleStep({ userId, creator, plans, onSaved, onBack }: { userId: string
             )}
           </div>
 
-          <div className="de-sec">
-            <h3 className="de-title"><Icon name="grid" /> Ambiente</h3>
-            <div className="tpl-grid">
-              {TEMPLATES.map((x) => (
-                <button key={x.key} type="button" className={`tpl-chip${t.template === x.key ? " on" : ""}`} onClick={() => set({ template: x.key, accent: x.accent })} aria-pressed={t.template === x.key}>
-                  <i style={{ background: x.bg }} />
-                  <span>{x.name}</span>
-                </button>
-              ))}
+          {tplArt > 0 && (
+            <div className="de-sec">
+              <label className="de-check">
+                <input type="checkbox" checked={t.stickers !== false} onChange={(e) => set({ stickers: e.target.checked })} /> Mostrar calcomanías del ambiente alrededor de la portada
+              </label>
             </div>
-          </div>
+          )}
 
           <div className="de-sec">
             <h3 className="de-title"><Icon name="palette" /> Color de acento</h3>

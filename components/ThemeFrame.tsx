@@ -3,7 +3,7 @@ import { FONT_HREF, resolveTheme, type ThemeConfig } from "@/lib/themes";
 
 // Envuelve la página pública con el diseño elegido por la creadora.
 // Si subió imagen de fondo, esa manda (con oscurecido y desenfoque opcionales).
-// Si no, se usa el "ambiente" elegido. Las decoraciones son SVG ligeros y se
+// Si no, se usa la ilustración del ambiente elegido, que se funde con su color. Las decoraciones son SVG ligeros y se
 // quedan quietas con "reducir movimiento".
 
 const SHAPES: Record<string, string> = {
@@ -46,6 +46,12 @@ export default function ThemeFrame({
         <div className="t-bgimg" aria-hidden="true">
           <div className={`t-bgimg-pic${blur ? " blur" : ""}`} style={{ backgroundImage: `url("${bgUrl}")` }} />
           <div className="t-bgimg-shade" style={{ background: `rgba(9,6,16,${overlay / 100})` }} />
+        </div>
+      )}
+      {!bgUrl && (
+        <div className="t-art" aria-hidden="true">
+          <div className="t-art-pic" style={{ backgroundImage: `url("${tpl.art}")` }} />
+          <div className="t-art-fade" style={{ background: tpl.bg }} />
         </div>
       )}
       {shape && (
